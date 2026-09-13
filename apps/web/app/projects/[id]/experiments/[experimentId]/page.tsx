@@ -7,6 +7,7 @@ import {
   API_URL,
   authHeaders,
 } from "../../../../../lib-api";
+import ProjectNav from "../../../../../components/ProjectNav";
 
 type EvaluatorResult = {
   type: string;
@@ -491,6 +492,7 @@ export default function ExperimentDetail() {
 
   return (
     <main>
+      <ProjectNav projectId={projectId} active="experiments" />
       {/* BACK */}
 
       <div

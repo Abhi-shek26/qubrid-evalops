@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { API_URL, authHeaders } from "../../../../lib-api";
+import ProjectNav from "../../../../components/ProjectNav";
 
 type Evaluator = {
   id: string;
@@ -648,6 +649,7 @@ export default function EvaluatorsPage() {
 
   return (
     <main>
+      <ProjectNav projectId={id} active="evaluators" />
       {/* HEADER */}
 
       <div className="card">

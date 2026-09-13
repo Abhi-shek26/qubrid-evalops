@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { API_URL, authHeaders } from "../../../lib-api";
+import ProjectNav from "../../../components/ProjectNav";
 
 type Trend = {
   experimentId: string;
@@ -222,6 +223,7 @@ export default function Project() {
   if (error && !p) {
     return (
       <main>
+        <ProjectNav projectId={id} active="overview" />
         <div className="card">
           <h2>Unable to load project</h2>
           <p>{error}</p>
@@ -232,6 +234,7 @@ export default function Project() {
 
   return (
     <main>
+      <ProjectNav projectId={id} active="overview" />
       <div className="card">
         <div
           style={{

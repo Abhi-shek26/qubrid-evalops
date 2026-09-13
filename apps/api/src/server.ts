@@ -14,6 +14,8 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/projects", projectRoutes);
 app.use("/api/v1/ci", ciRoutes);
 
+app.use("/api", (_req, res) => res.status(404).json({ success: false, message: "Not found" }));
+
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);
   res.status(500).json({ success: false, message: "Internal server error" });

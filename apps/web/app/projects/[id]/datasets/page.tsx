@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { API_URL, authHeaders } from "../../../../lib-api";
+import ProjectNav from "../../../../components/ProjectNav";
 
 type TestCase = {
   id: string;
@@ -782,6 +783,7 @@ export default function Datasets() {
 
   return (
     <main>
+      <ProjectNav projectId={id} active="datasets" />
       {/* HEADER */}
 
       <div className="card">
