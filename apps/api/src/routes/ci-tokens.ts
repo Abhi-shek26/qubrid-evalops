@@ -66,7 +66,7 @@ router.post(
           "CI token generated successfully. Store it securely because it will not be shown again.",
       });
     } catch (error) {
-      console.error("CI token generation error:", error);
+      console.error(JSON.stringify({event:"CI token generation error:"}));
 
       return res.status(500).json({
         success: false,
@@ -112,7 +112,7 @@ router.delete(
         message: "CI token revoked successfully",
       });
     } catch (error) {
-      console.error("CI token revocation error:", error);
+      console.error(JSON.stringify({event:"CI token revocation error:"}));
 
       return res.status(500).json({
         success: false,

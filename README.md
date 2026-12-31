@@ -1,3 +1,5 @@
+> Local deployment, health checks and security settings are documented in [Operations](docs/OPERATIONS.md).
+
 > Local review version: see [implementation plan and demo](docs/LOCAL-REVIEW.md) for the updated setup, baseline rules and CI requirements.
 
 # Qubrid EvalOps

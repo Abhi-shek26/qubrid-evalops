@@ -38,6 +38,17 @@ const cache = new LLMCache(
   )
 );
 
+// Provider errors may contain request content or credentials. Store only known local messages.
+function publicFailure(error:unknown) {
+  if(error instanceof Error && /^(No applicable evaluator for case |No test cases or evaluators configured|Missing application response field: |Application (returned HTTP|response exceeds|timed out|did not return)|Cannot connect to application|Expected a non-empty text answer|No rule constraints configured|Endpoint is not enabled|Model calls disabled)/.test(error.message))
+    return error.message.slice(0,300);
+  return "Evaluation failed. Check the provider, scoring configuration and service health.";
+}
+
+if(process.env.QUBRID_API_KEY==="offline-review"){
+  q.chat=async()=>{throw Error("Model calls disabled. Configure a provider key on the worker.");};
+}
+
 function parseJson(
   value: string | null | undefined
 ): Record<string, unknown> {
@@ -113,12 +124,6 @@ async function infer(args: {
       await cache.get(keyInput);
 
     if (hit) {
-      console.log(
-        `[CACHE HIT] "${args.input.substring(
-          0,
-          60
-        )}..."`
-      );
 
       return {
         text: hit.text,
@@ -159,12 +164,6 @@ async function infer(args: {
       };
     }
 
-    console.log(
-      `[CACHE MISS] "${args.input.substring(
-        0,
-        60
-      )}..."`
-    );
   }
 
   /*
@@ -173,10 +172,6 @@ async function infer(args: {
    * =====================================================
    */
 
-  console.log(
-    `[QUBRID CALL] model=${args.model}`
-  );
-
   const response = await q.chat({
     model: args.model,
     messages: msgs,
@@ -184,10 +179,6 @@ async function infer(args: {
     topP: args.topP,
     maxTokens: args.maxTokens
   });
-
-  console.log(
-    `[QUBRID RESPONSE] latency=${response.latencyMs}ms tokens=${response.usage.totalTokens}`
-  );
 
   /*
    * =====================================================
@@ -259,12 +250,6 @@ async function infer(args: {
         new Date().toISOString()
     });
 
-    console.log(
-      `[CACHE STORE] "${args.input.substring(
-        0,
-        60
-      )}..."`
-    );
   }
 
   return {
@@ -310,10 +295,6 @@ async function run(job: Job) {
       experimentId: string;
     };
 
-  console.log(
-    `\n[EVALUATION START] ${experimentId}`
-  );
-
   const stored =
     await prisma.experiment.findUnique({
       where: {
@@ -349,19 +330,12 @@ async function run(job: Job) {
     dataset: {...stored.dataset, testCases:snapshot.suite.testCases}
   } : stored;
 
-  console.log(
-    `[EVALUATION] Dataset contains ${experiment.dataset.testCases.length} test cases`
-  );
-
-  console.log(
-    `[EVALUATION] Cache enabled: ${experiment.useCache}`
-  );
-
   // Only one delivery may claim an experiment, including after a worker restart.
   const claim = await prisma.experiment.updateMany({
     where:{id:experiment.id,status:"QUEUED"},data:{status:"RUNNING"}
   });
   if (!claim.count) return;
+  console.log(JSON.stringify({event:"run_started",experimentId,cases:experiment.dataset.testCases.length}));
 
   /*
    * Load evaluators
@@ -374,10 +348,6 @@ async function run(job: Job) {
         config: parseJson(e.config)
       })
     );
-
-  console.log(
-    `[EVALUATION] Evaluators: ${evaluatorDefs.length}`
-  );
 
   const results: Array<any> = [];
 
@@ -394,9 +364,6 @@ async function run(job: Job) {
       const state=await prisma.experiment.findUnique({where:{id:experiment.id},select:{status:true}});
       return state?.status==="RUNNING";
     },async(testCase,index)=>{
-      console.log(
-        `\n[TEST CASE] ${testCase.id}`
-      );
 
       /*
        * -----------------------------------------------------
@@ -550,10 +517,6 @@ async function run(job: Job) {
               passed: result.passed,
               reason: result.reason
             });
-          } else {
-            console.log(
-              `[EVALUATOR SKIPPED] ${def.type}: ${result.reason}`
-            );
           }
         }
 
@@ -583,10 +546,6 @@ async function run(job: Job) {
             )
             .join(" | ");
       }
-
-      console.log(
-        `[RESULT] score=${score} passed=${passed} cacheHit=${response.cacheHit}`
-      );
 
       /*
        * -----------------------------------------------------
@@ -656,44 +615,6 @@ async function run(job: Job) {
     const m =
       aggregate(results);
 
-    console.log(
-      `\n[EVALUATION COMPLETE]`
-    );
-
-    console.log(
-      `Quality: ${m.qualityScore.toFixed(
-        2
-      )}%`
-    );
-
-    console.log(
-      `Pass rate: ${m.passRate.toFixed(
-        2
-      )}%`
-    );
-
-    console.log(
-      `Cache hit rate: ${m.cacheHitRate.toFixed(
-        2
-      )}%`
-    );
-
-    console.log(
-      `Cache miss rate: ${m.cacheMissRate.toFixed(
-        2
-      )}%`
-    );
-
-    console.log(
-      `LLM calls avoided: ${m.llmCallsAvoided}`
-    );
-
-    console.log(
-      `Estimated savings: $${m.estimatedCostSavedUsd.toFixed(
-        6
-      )}`
-    );
-
     /*
      * =====================================================
      * REGRESSION CHECK
@@ -759,14 +680,7 @@ async function run(job: Job) {
       }
     });
 
-    console.log(
-      `[EXPERIMENT FINISHED] ${experiment.id}`
-    );
   } catch (error) {
-    console.error(
-      `[EVALUATION FAILED]`,
-      error
-    );
 
     await prisma.experiment.updateMany({
       where: {
@@ -777,13 +691,11 @@ async function run(job: Job) {
         status: "FAILED",
 
         errorMessage:
-          error instanceof Error
-            ? error.message.slice(0, 950)
-            : "Unknown error"
+          publicFailure(error)
       }
     });
 
-    throw error;
+    throw new Error(publicFailure(error));
   }
 }
 
@@ -805,11 +717,7 @@ const worker = new Worker(
 
 worker.on(
   "completed",
-  (job) => {
-    console.log(
-      `[QUEUE COMPLETED] job=${job.id}`
-    );
-  }
+  (job) => { console.log(JSON.stringify({event:"job_finished",id:job.id})); }
 );
 
 worker.on(
@@ -825,25 +733,27 @@ worker.on(
         const row=await prisma.experiment.findUnique({where:{id},select:{status:true}});
         if(row?.status==="FAILED")
           await redis.xadd("evalops:dead-letters","MAXLEN","~",1000,"*","experimentId",id,"jobId",String(job?.id));
-      } catch { console.error("Failed to record dead letter",id); }
+      } catch { console.error(JSON.stringify({event:"dead_letter_failed",id})); }
     }
-    console.error(
-      `[QUEUE FAILED] job=${job?.id}`,
-      error
-    );
+    console.error(JSON.stringify({event:"job_failed",id:job?.id}));
   }
 );
 
-worker.on(
-  "error",
-  (error) => {
-    console.error(
-      `[WORKER ERROR]`,
-      error
-    );
-  }
-);
-
-console.log(
-  "Evaluation worker is running"
-);
+worker.on("error",()=>console.error(JSON.stringify({event:"worker_error"})));
+worker.on("ready",()=>console.log(JSON.stringify({event:"worker_ready"})));
+async function heartbeat(){
+  if (!worker.isRunning() || redis.status!=="ready") return;
+  try { await redis.set("evalops:worker:alive",String(Date.now()),"EX",30); }
+  catch { console.error(JSON.stringify({event:"heartbeat_failed"})); }
+}
+worker.on("ready",()=>{void heartbeat();});
+const pulse=setInterval(heartbeat,10000);
+pulse.unref();
+async function shutdown(){
+  clearInterval(pulse);
+  await worker.close();
+  await prisma.$disconnect();
+  await redis.quit();
+}
+process.once("SIGTERM",()=>void shutdown());
+process.once("SIGINT",()=>void shutdown());

@@ -15,7 +15,7 @@ router.post("/evaluate",ciAuth,async (req:CiAuthRequest,res)=>{
     const data = await startRun(projectId,{datasetId,outputs,name,useCache:false,ci});
     res.status(202).json({success:true,data});
   } catch(error) {
-    res.status(400).json({message:error instanceof Error && !("code" in error) ? error.message : "Cannot start evaluation"});
+    res.status(400).json({message:error instanceof Error && error.name==="Error" && !("code" in error) ? error.message : "Cannot start evaluation"});
   }
 });
 export default router;

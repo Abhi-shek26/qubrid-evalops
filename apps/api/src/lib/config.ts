@@ -15,10 +15,13 @@ export const config = {
   jwtSecret: required("JWT_SECRET"),
   jwtExpiresInSeconds: Number(process.env.JWT_EXPIRES_IN_SECONDS ?? 604800),
   redisUrl: process.env.REDIS_URL ?? "redis://localhost:6379",
-  qubridApiKey: required("QUBRID_API_KEY"),
+
   qubridBaseUrl: process.env.QUBRID_BASE_URL ?? "https://platform.qubrid.com/v1",
   defaultModel: process.env.QUBRID_DEFAULT_MODEL ?? "openai/gpt-oss-120b",
   cacheEnabled: process.env.CACHE_ENABLED !== "false",
   cacheTtlSeconds: Number(process.env.CACHE_TTL_SECONDS ?? 3600),
   judgeModel: process.env.EVAL_JUDGE_MODEL ?? process.env.QUBRID_DEFAULT_MODEL ?? "openai/gpt-oss-120b"
 };
+
+if(config.nodeEnv==="production" && Buffer.byteLength(config.jwtSecret)<32)
+  throw Error("Production JWT_SECRET must be at least 32 bytes");

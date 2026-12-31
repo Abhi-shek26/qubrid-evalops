@@ -384,10 +384,7 @@ router.post(
           `Dataset version ${nextVersion} created successfully`
       });
     } catch (error) {
-      console.error(
-        "Dataset version creation error:",
-        error
-      );
+      console.error(JSON.stringify({event:"Dataset version creation error:"}));
 
       return res.status(500).json({
         success: false,
@@ -490,7 +487,7 @@ router.post("/:id/benchmarks",async(req:AuthRequest,res)=>{
   try {
     res.status(202).json({success:true,data:await benchmark(id,parsed.data)});
   } catch(error) {
-    res.status(400).json({message:error instanceof Error && !("code" in error) ? error.message : "Cannot start benchmark"});
+    res.status(400).json({message:error instanceof Error && error.name==="Error" && !("code" in error) ? error.message : "Cannot start benchmark"});
   }
 });
 
@@ -505,7 +502,7 @@ router.post("/:id/evaluations", async (req:AuthRequest,res)=>{
       name:parsed.data.name ?? ("Evaluation "+new Date().toISOString())});
     res.status(202).json({success:true,data});
   } catch (error) {
-    res.status(400).json({message:error instanceof Error && !("code" in error) ? error.message : "Cannot start evaluation"});
+    res.status(400).json({message:error instanceof Error && error.name==="Error" && !("code" in error) ? error.message : "Cannot start evaluation"});
   }
 });
 
@@ -1080,10 +1077,7 @@ router.get(
         }
       });
     } catch (error) {
-      console.error(
-        "Analytics error:",
-        error
-      );
+      console.error(JSON.stringify({event:"Analytics error:"}));
 
       return res.status(500).json({
         success: false,
@@ -1282,10 +1276,7 @@ router.post(
         message: `${result.count} test cases imported successfully`
       });
     } catch (error) {
-      console.error(
-        "Bulk test case import error:",
-        error
-      );
+      console.error(JSON.stringify({event:"Bulk test case import error:"}));
 
       return res.status(500).json({
         success: false,
@@ -1410,18 +1401,10 @@ router.post(
       /*
        * Replace any existing CI token.
        */
-      await prisma.projectCiToken.deleteMany({
-        where: {
-          projectId
-        }
-      });
-
-      await prisma.projectCiToken.create({
-        data: {
-          projectId,
-          tokenHash,
-          tokenPrefix
-        }
+      await prisma.projectCiToken.upsert({
+        where:{projectId},
+        create:{projectId,tokenHash,tokenPrefix},
+        update:{tokenHash,tokenPrefix,revokedAt:null,createdAt:new Date()}
       });
 
       return res.status(201).json({
@@ -1434,10 +1417,7 @@ router.post(
           "CI token generated successfully. Store it securely because it will not be shown again."
       });
     } catch (error) {
-      console.error(
-        "CI token generation error:",
-        error
-      );
+      console.error(JSON.stringify({event:"CI token generation error:"}));
 
       return res.status(500).json({
         success: false,
@@ -1485,10 +1465,7 @@ router.delete(
         message: "CI token revoked successfully"
       });
     } catch (error) {
-      console.error(
-        "CI token revocation error:",
-        error
-      );
+      console.error(JSON.stringify({event:"CI token revocation error:"}));
 
       return res.status(500).json({
         success: false,

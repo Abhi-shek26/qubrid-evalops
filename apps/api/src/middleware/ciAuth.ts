@@ -59,7 +59,7 @@ export async function ciAuth(
 
     next();
   } catch (error) {
-    console.error("CI authentication error:", error);
+    console.error(JSON.stringify({event:"CI authentication error:"}));
 
     return res.status(500).json({
       success: false,

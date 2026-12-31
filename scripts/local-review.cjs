@@ -69,7 +69,9 @@ async function main() {
   Object.assign(env,{EVALOPS_CASE_CONCURRENCY:process.env.EVALOPS_CASE_CONCURRENCY || config.EVALOPS_CASE_CONCURRENCY || "3",EVALOPS_TARGETS:process.env.EVALOPS_TARGETS || config.EVALOPS_TARGETS || "{}",NODE_ENV:"development",PORT:"5000",CLIENT_URL:"http://localhost:3000",
     JWT_SECRET:randomBytes(32).toString("hex"),QUBRID_API_KEY:config.QUBRID_API_KEY||"offline-review",
     QUBRID_BASE_URL:config.QUBRID_BASE_URL||"https://platform.qubrid.com/v1"});
-  const apiEnv={...env};
+  const apiEnv={...env,API_HOST:"127.0.0.1"};
+  delete apiEnv.QUBRID_API_KEY;
+  delete env.JWT_SECRET;
   for(const name of ["EVALOPS_CI_LIMITS","EVALOPS_GITHUB_PROJECTS","EVALOPS_GITHUB_APP_ID","EVALOPS_GITHUB_PRIVATE_KEY","GITHUB_WEBHOOK_SECRET"]) {
     apiEnv[name]=process.env[name] || config[name] || "";
     delete env[name];
