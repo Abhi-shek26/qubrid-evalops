@@ -86,6 +86,7 @@ async function main() {
       `EvalOps status: ${experiment.status}`
     );
 
+    if (experiment.status==="CANCELLED") throw new Error("Evaluation cancelled.");
     if (
       ["COMPLETED", "FAILED"].includes(
         experiment.status

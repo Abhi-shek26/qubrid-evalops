@@ -1,3 +1,4 @@
+import { runCases } from "./scheduler";
 import { performanceReport } from "@qubrid-evalops/shared/dist/benchmark";
 import { askApplication } from "./application";
 import dotenv from "dotenv";
@@ -356,19 +357,11 @@ async function run(job: Job) {
     `[EVALUATION] Cache enabled: ${experiment.useCache}`
   );
 
-  /*
-   * Mark experiment as RUNNING
-   */
-
-  await prisma.experiment.update({
-    where: {
-      id: experiment.id
-    },
-
-    data: {
-      status: "RUNNING"
-    }
+  // Only one delivery may claim an experiment, including after a worker restart.
+  const claim = await prisma.experiment.updateMany({
+    where:{id:experiment.id,status:"QUEUED"},data:{status:"RUNNING"}
   });
+  if (!claim.count) return;
 
   /*
    * Load evaluators
@@ -397,10 +390,10 @@ async function run(job: Job) {
 
     if (!evaluatorDefs.length || !experiment.dataset.testCases.length)
       throw new Error("No test cases or evaluators configured.");
-    for (
-      const testCase
-      of experiment.dataset.testCases
-    ) {
+    const finished=await runCases(experiment.dataset.testCases,async()=>{
+      const state=await prisma.experiment.findUnique({where:{id:experiment.id},select:{status:true}});
+      return state?.status==="RUNNING";
+    },async(testCase,index)=>{
       console.log(
         `\n[TEST CASE] ${testCase.id}`
       );
@@ -412,8 +405,8 @@ async function run(job: Job) {
        */
 
       const direct = snapshot?.target
-        ? await askApplication(experiment.projectId,snapshot.target,testCase.input)
-        : snapshot?.outputs ? {text:String(snapshot.outputs[results.length]),latencyMs:null} : null;
+        ? await askApplication(experiment.projectId,snapshot.target,testCase.input,experiment.id+"-"+testCase.id)
+        : snapshot?.outputs ? {text:String(snapshot.outputs[index]),latencyMs:null} : null;
       const response = direct ? {
         ...direct,
         promptTokens:null, completionTokens:null, totalTokens:null,
@@ -639,7 +632,7 @@ async function run(job: Job) {
         evaluatorUsage
       };
 
-      results.push(aggregateRow);
+      results[index]=aggregateRow;
 
       await prisma.evaluationResult.create(
         {
@@ -651,7 +644,8 @@ async function run(job: Job) {
           }
         }
       );
-    }
+    });
+    if (!finished) return;
 
     /*
      * =====================================================
@@ -717,9 +711,9 @@ async function run(job: Job) {
      * =====================================================
      */
 
-    await prisma.experiment.update({
+    await prisma.experiment.updateMany({
       where: {
-        id: experiment.id
+        status:"RUNNING",id: experiment.id
       },
 
       data: {
@@ -774,9 +768,9 @@ async function run(job: Job) {
       error
     );
 
-    await prisma.experiment.update({
+    await prisma.experiment.updateMany({
       where: {
-        id: experiment.id
+        status:"RUNNING",id: experiment.id
       },
 
       data: {
@@ -804,6 +798,7 @@ const worker = new Worker(
   run,
   {
     connection: redis,
+    maxStalledCount: 0,
     concurrency: 3
   }
 );
@@ -819,7 +814,19 @@ worker.on(
 
 worker.on(
   "failed",
-  (job, error) => {
+  async (job, error) => {
+    const id=job?.data.experimentId;
+    if(id){
+      try {
+        await prisma.experiment.updateMany({
+          where:{id,status:{in:["QUEUED","RUNNING"]}},
+          data:{status:"FAILED",errorMessage:"Worker could not finish the evaluation."}
+        });
+        const row=await prisma.experiment.findUnique({where:{id},select:{status:true}});
+        if(row?.status==="FAILED")
+          await redis.xadd("evalops:dead-letters","MAXLEN","~",1000,"*","experimentId",id,"jobId",String(job?.id));
+      } catch { console.error("Failed to record dead letter",id); }
+    }
     console.error(
       `[QUEUE FAILED] job=${job?.id}`,
       error

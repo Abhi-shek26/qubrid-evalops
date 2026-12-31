@@ -138,6 +138,37 @@ router.get(
  */
 router.use(auth);
 
+router.post("/:id/experiments/:experimentId/cancel",async(req:AuthRequest,res)=>{
+  const result=await prisma.experiment.updateMany({
+    where:{id:String(req.params.experimentId),projectId:String(req.params.id),
+      project:{userId:req.userId!},status:{in:["RUNNING","QUEUED"]}},
+    data:{status:"CANCELLED"}
+  });
+  if(!result.count) return res.status(409).json({message:"Run is unavailable or already finished."});
+  res.json({success:true,data:{status:"CANCELLED"}});
+});
+
+router.get("/:id/experiments/:experimentId/progress",async(req:AuthRequest,res)=>{
+  const where={id:String(req.params.experimentId),projectId:String(req.params.id),project:{userId:req.userId!}};
+  const initial=await prisma.experiment.findFirst({where,select:{snapshot:true}});
+  if(!initial)return res.sendStatus(404);
+  const total=initial.snapshot ? JSON.parse(initial.snapshot).suite.testCases.length : null;
+  res.set({"Content-Type":"text/event-stream","Cache-Control":"no-cache, no-transform","X-Accel-Buffering":"no"});
+  res.flushHeaders();
+  const until=Date.now()+120000;
+  try{
+    while(!res.destroyed && Date.now()<until){
+      const row=await prisma.experiment.findFirst({where,select:{status:true,_count:{select:{results:true}}}});
+      if(!row || res.destroyed) break;
+      const event={status:row.status,finished:row._count.results,total};
+      if(!res.write("data: "+JSON.stringify(event)+"\n\n")) break;
+      if(!["QUEUED","RUNNING"].includes(row.status))break;
+      await new Promise(resolve=>setTimeout(resolve,750));
+    }
+  }finally{res.end();}
+});
+
+
 router.get("/", async (req: AuthRequest, res) => {
   const projects = await prisma.project.findMany({
     where: { userId: req.userId! },

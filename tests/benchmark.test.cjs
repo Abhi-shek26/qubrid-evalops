@@ -32,9 +32,9 @@ test("batch shares a suite and the worker isolates prompt, price and threshold o
     $transaction:promises=>Promise.all(promises),
     dataset:{findFirst:async()=>dataset},
     experiment:{
-      create:async({data})=>{const row={...data,id:String(runs.length),project,dataset};runs.push(row);return row},
+      create:async({data})=>{const row={...data,status:"QUEUED",id:String(runs.length),project,dataset};runs.push(row);return row},
       findUnique:async({where})=>runs[where.id],
-      update:async({data,where})=>Object.assign(runs[where.id],data)
+      updateMany:async({data,where})=>{Object.assign(runs[where.id],data);return {count:1}}
     },
     evaluationResult:{create:async()=>{}}
   };

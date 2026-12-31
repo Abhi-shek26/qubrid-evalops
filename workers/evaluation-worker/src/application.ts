@@ -1,14 +1,21 @@
+import { BusyApplication, retryBusy } from "./scheduler";
 import { verifyTarget } from "@qubrid-evalops/shared/dist/target";
 
-export async function askApplication(projectId:string, raw:unknown, input:string) {
+export async function askApplication(projectId:string, raw:unknown, input:string, key?:string) {
+  const start=performance.now();
+  const text=await retryBusy(()=>request(projectId,raw,input,key));
+  return {text,latencyMs:Math.round(performance.now()-start)};
+}
+
+async function request(projectId:string,raw:unknown,input:string,key?:string) {
   const target = verifyTarget(projectId,raw);
-  const started = performance.now();
+
   const signal = AbortSignal.timeout(10000);
   let response: Response;
   try {
     response = await fetch(target.url,{
       method:"POST", redirect:"manual", signal,
-      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      headers:{...(key?{"Idempotency-Key":key}:{}),"Content-Type":"application/json","Accept":"application/json"},
       body:JSON.stringify({[target.inputField]:input})
     });
   } catch {
@@ -16,6 +23,11 @@ export async function askApplication(projectId:string, raw:unknown, input:string
   }
   if (!response.ok || !response.body) {
     await response.body?.cancel();
+    if (key && [429,503].includes(response.status)) {
+      const header=response.headers.get("retry-after") ?? "0";
+      const delay=/^\d+$/.test(header)?Number(header)*1000:Date.parse(header)-Date.now();
+      throw new BusyApplication(response.status,Number.isFinite(delay)?Math.max(0,delay):0);
+    }
     throw new Error("Application returned HTTP "+response.status+". Redirects are disabled.");
   }
   const reader = response.body.getReader();
@@ -41,5 +53,5 @@ export async function askApplication(projectId:string, raw:unknown, input:string
     value = (value as Record<string,unknown>)[key];
   }
   if (typeof value !== "string" || !value.trim()) throw new Error("Expected a non-empty text answer.");
-  return {text:value,latencyMs:Math.round(performance.now()-started)};
+  return value;
 }

@@ -35074,6 +35074,8 @@ async function main() {
         });
         const experiment = result.data.data;
         core.info(`EvalOps status: ${experiment.status}`);
+        if (experiment.status === "CANCELLED")
+            throw new Error("Evaluation cancelled.");
         if (["COMPLETED", "FAILED"].includes(experiment.status)) {
             if (process.env.GITHUB_STEP_SUMMARY) {
                 const metric = (n) => typeof n === "number" ? n.toFixed(2) : "N/A";

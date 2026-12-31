@@ -66,7 +66,7 @@ async function main() {
   console.log("Local review schema verified.");
   if(process.argv.includes("--check-only")) return;
   const config = require("dotenv").config({path:".env",processEnv:{}}).parsed ?? {};
-  Object.assign(env,{EVALOPS_TARGETS:process.env.EVALOPS_TARGETS || config.EVALOPS_TARGETS || "{}",NODE_ENV:"development",PORT:"5000",CLIENT_URL:"http://localhost:3000",
+  Object.assign(env,{EVALOPS_CASE_CONCURRENCY:process.env.EVALOPS_CASE_CONCURRENCY || config.EVALOPS_CASE_CONCURRENCY || "3",EVALOPS_TARGETS:process.env.EVALOPS_TARGETS || config.EVALOPS_TARGETS || "{}",NODE_ENV:"development",PORT:"5000",CLIENT_URL:"http://localhost:3000",
     JWT_SECRET:randomBytes(32).toString("hex"),QUBRID_API_KEY:config.QUBRID_API_KEY||"offline-review",
     QUBRID_BASE_URL:config.QUBRID_BASE_URL||"https://platform.qubrid.com/v1"});
   const apiEnv={...env};

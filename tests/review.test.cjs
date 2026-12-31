@@ -42,7 +42,7 @@ test("API queue and worker score actual application outputs against a frozen ref
       create:async({data})=>stored={...data,project,dataset,id:"run"+jobs.length,status:"QUEUED"},
       findUnique:async()=>stored,
       findFirst:async()=>baseline,
-      update:async({data})=>Object.assign(stored,data)
+      updateMany:async({data,where})=>{if(stored.status!==where.status)return {count:0};Object.assign(stored,data);return {count:1}}
     },
     evaluationResult:{create:async({data})=>results.push(data)}
   };
@@ -61,6 +61,8 @@ test("API queue and worker score actual application outputs against a frozen ref
   await assert.rejects(startRun("p",{...args,ci:{}}),/baseline/);
   await startRun("p",args);
   await processor(jobs.at(-1));
+  await processor(jobs.at(-1));
+  assert.equal(results.length,2,"duplicate delivery must not rerun cases");
   assert.equal(stored.qualityScore,100);
   assert.equal(stored.regressionDelta,null);
   baseline={...stored};

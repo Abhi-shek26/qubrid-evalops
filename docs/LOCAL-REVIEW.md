@@ -72,6 +72,22 @@ EVALOPS_CI_LIMITS='{"PROJECT_ID":{"minQuality":90,"minPassRate":85}}'
 
 Optional maxP95Ms and maxCostUsd are for measured model runs. CI rejects incompatible gates on uploaded responses. Restart after changing settings. See GITHUB-REVIEW.md for the repository integration.
 
+## Worker reliability and repeatable local test
+
+Open an experiment while it is queued or running. The authenticated progress stream reads the SQL result count every 750 ms while subscribed and reconnects after two minutes. Cancel stops scheduling after the current batch. In-flight requests may finish, save rows and incur charges. Terminal writes only apply to running jobs. Cancellation is terminal for the CI action too.
+
+The worker processes up to three experiments concurrently. Each uses batches of three cases by default. Set EVALOPS_CASE_CONCURRENCY from 1 through 16 and restart to tune per-run parallelism. SQL conditionally claims queued runs to prevent processing the same experiment twice. A second submission with a new experiment ID is a new evaluation. Interrupted jobs fail instead of replaying completed model calls.
+
+Application requests use one Idempotency-Key per experiment and test case. A 429 or 503 can retry twice with 250 and 500 ms backoff, honoring longer Retry-After intervals up to five seconds. Larger delays fail immediately. External endpoints must honor idempotency for side-effect protection. These retries exclude network timeouts and invalid JSON. Provider SDK retries are separate.
+
+Execution failures are retained in BullMQ and indexed by ID in the Redis stream evalops:dead-letters (approximately 1000 entries). Inspect with XREVRANGE on the review Redis database. Re-run as a new experiment after fixing the cause. Quality failures and cancellations do not need replay.
+
+### Local benchmark
+
+Use a dedicated test account. Run the review launcher with default concurrency. Stop the demo chatbot so port 4317 is available. In a separate PowerShell session, set EVALOPS_REVIEW_EMAIL and EVALOPS_REVIEW_PASSWORD for the local test account and run `npm.cmd run bench:worker`. This creates a project, 60 test cases and three experiments on the local API. The temporary server simulates 100 ms latency, returns one 503 per first-case request and exits at the end. No model credentials are needed.
+
+A local run observed 60/60 correct in 4.108 seconds from submission through final status and result retrieval, with three simultaneous requests and one recovered 503. Cancellation stopped another run at 12/60. An invalid response path failed without a score and produced a dead-letter record. These are synthetic application tests on one machine. They do not measure LLM throughput.
+
 ## Remaining work in priority order
 
 | Milestone | Deliverable | Acceptance check |
@@ -80,4 +96,4 @@ Optional maxP95Ms and maxCostUsd are for measured model runs. CI rejects incompa
 | 3. Client integration | Trusted test harness with endpoint adapter, response mapping, destination restrictions and timeouts | Changing the checked-out code alone fails the affected case |
 | 4. GitHub synchronization | GitHub App, verified webhooks, workflow generator, PR summary and manual dispatch | Cancelled and pre-submission failures appear separately from regressions |
 | 5. Comparisons | Side-by-side experiments, prompt versions, weighted rules, schema checks and performance thresholds | Reproduce price, latency and quality comparisons on the same test suite |
-| 6. Reliability | Bounded concurrency, retry safety, cancellation, live progress, retention and budgets | Load tests measure throughput and percentiles without duplicate scores or charges |
+| 6. Reliability follow-up | Cross-worker provider budgets, retention policy and recovery drills | Test multiple worker processes and sustained load |
