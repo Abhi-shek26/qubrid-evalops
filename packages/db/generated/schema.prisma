@@ -47,16 +47,17 @@ model Project {
 }
 
 model Dataset {
-  id          String       @id @default(cuid())
-  projectId   String
-  name        String
-  description String?
-  version     Int          @default(1)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  experiments Experiment[]
-  testCases   TestCase[]
+  id                   String       @id @default(cuid())
+  projectId            String
+  name                 String
+  description          String?
+  baselineExperimentId String?
+  version              Int          @default(1)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+  project              Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  experiments          Experiment[]
+  testCases            TestCase[]
 }
 
 model TestCase {
@@ -89,6 +90,8 @@ model Experiment {
   name                  String
   model                 String
   status                String             @default("QUEUED")
+  snapshot              String?            @db.NVarChar(Max)
+  ciMetadata            String?            @db.NVarChar(Max)
   qualityScore          Float?
   passRate              Float?
   avgLatencyMs          Float?
@@ -116,7 +119,7 @@ model EvaluationResult {
   id                       String     @id @default(cuid())
   experimentId             String
   testCaseId               String
-  actualOutput             String
+  actualOutput             String     @db.NVarChar(Max)
   score                    Float
   passed                   Boolean
   latencyMs                Int?
@@ -124,7 +127,7 @@ model EvaluationResult {
   inputTokens              Int?
   outputTokens             Int?
   cacheHit                 Boolean    @default(false)
-  reason                   String?
+  reason                   String?    @db.NVarChar(Max)
   createdAt                DateTime   @default(now())
   cachedInputTokens        Int        @default(0)
   estimatedCostUsd         Float?

@@ -48,8 +48,7 @@ export default function Experiments() {
   const [error, setError] = useState("");
 
   // Current project baseline
-  const [baselineExperimentId, setBaselineExperimentId] =
-    useState<string | null>(null);
+  const [baselineIds, setBaselineIds] = useState<string[]>([]);
 
   // Experiment currently being set as baseline
   const [settingBaseline, setSettingBaseline] =
@@ -103,11 +102,7 @@ export default function Experiments() {
 
       setExperiments(data.data ?? []);
 
-      setBaselineExperimentId(
-        projectData.data?.baseline?.experimentId ??
-          null
-      );
-
+      setBaselineIds(projectData.data.datasets.map((d: {baselineExperimentId?: string}) => d.baselineExperimentId).filter(Boolean));
       /*
        * Load all datasets and their test-case counts.
        *
@@ -229,7 +224,7 @@ export default function Experiments() {
         );
       }
 
-      setBaselineExperimentId(experimentId);
+      await loadExperiments();
     } catch (err: any) {
       setError(
         err.message ||
@@ -281,7 +276,7 @@ export default function Experiments() {
             datasetId: selectedDatasetId,
             useCache,
             failOnRegression: true,
-            allowedQualityDrop: 2,
+
           }),
         }
       );
@@ -859,8 +854,7 @@ export default function Experiments() {
                       experiment.status
                     )}
 
-                    {baselineExperimentId ===
-                      experiment.id && (
+                    {baselineIds.includes(experiment.id) && (
                       <span
                         style={{
                           display:
@@ -1070,8 +1064,7 @@ export default function Experiments() {
                         gap: "10px",
                       }}
                     >
-                      {baselineExperimentId ===
-                      experiment.id ? (
+                      {baselineIds.includes(experiment.id) ? (
                         <span
                           style={{
                             display:

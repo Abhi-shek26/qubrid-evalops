@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import * as core from "@actions/core";
 import * as github from "@actions/github";
 import axios from "axios";
@@ -27,6 +28,10 @@ async function main() {
     throw new Error("ci-token is required");
   }
 
+  const file = core.getInput("responses-file");
+  const outputs = file ? JSON.parse(readFileSync(file,"utf8")) : undefined;
+  if (file && !Array.isArray(outputs)) throw new Error("Expected a response array");
+
   const headers = {
     Authorization: `Bearer ${token}`,
     "Content-Type": "application/json",
@@ -39,7 +44,10 @@ async function main() {
     {
       projectId,
       datasetId,
-      commitSha: github.context.sha,
+      repository: process.env.GITHUB_REPOSITORY,
+      runId: process.env.GITHUB_RUN_ID,
+      outputs,
+      commitSha: github.context.payload.pull_request?.head?.sha ?? github.context.sha,
       pullRequestNumber:
         github.context.payload.pull_request?.number,
       useCache: false,
@@ -83,6 +91,9 @@ async function main() {
       )
     ) {
       if (experiment.status === "FAILED") {
+        if (experiment.errorMessage || experiment.regressionDelta == null) {
+          throw new Error("Evaluation execution failed. See the experiment details.");
+        }
         const quality =
           typeof experiment.qualityScore === "number"
             ? experiment.qualityScore.toFixed(2)
@@ -113,7 +124,9 @@ async function main() {
 
 main().catch(error => {
   core.setFailed(
-    error instanceof Error
+    axios.isAxiosError(error) && error.response?.data?.message
+      ? error.response.data.message
+      : error instanceof Error
       ? error.message
       : "EvalOps action failed"
   );

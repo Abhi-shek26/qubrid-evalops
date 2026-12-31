@@ -13,14 +13,9 @@ import {
   createEvaluatorSchema,
   runEvaluationSchema
 } from "@qubrid-evalops/shared";
-import { Queue } from "bullmq";
-import { redis } from "../lib/redis";
+import { settings, startRun, submission } from "../lib/runs";
 
 const router = Router();
-
-const evaluationQueue = new Queue("evaluation", {
-  connection: redis,
-});
 
 /*
  * This route supports BOTH:
@@ -89,7 +84,7 @@ router.get(
           id: experimentId,
           projectId: project.id,
         },
-        include: {
+        include: req.ciProjectId ? undefined : {
           results: {
             orderBy: {
               createdAt: "asc",
@@ -110,7 +105,11 @@ router.get(
 
     return res.json({
       success: true,
-      data: experiment,
+      data: req.ciProjectId ? {
+        id:experiment.id,status:experiment.status,qualityScore:experiment.qualityScore,
+        regressionDelta:experiment.regressionDelta,errorMessage:experiment.errorMessage ? "Execution failed" : null
+      } : { ...experiment, snapshot: undefined,
+        regressionPassed:experiment.regressionDelta == null ? null : experiment.regressionPassed },
     });
   }
 );
@@ -164,10 +163,11 @@ router.get("/:id", async (req: AuthRequest, res) => {
       datasets: true,
       evaluators: true,
       experiments: {
+        omit: { snapshot: true },
         orderBy: { createdAt: "desc" },
         take: 20
       },
-      baseline: true
+
     }
   });
 
@@ -421,68 +421,29 @@ router.post("/:id/evaluators", async (req: AuthRequest, res) => {
   });
 });
 
-router.post("/:id/evaluations", async (req: AuthRequest, res) => {
+router.patch("/:id/settings", async (req:AuthRequest,res)=>{
+  const parsed = settings.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({message:"Check model, prompt and allowed drop (0-100)."});
+  const result = await prisma.project.updateMany({
+    where:{id:String(req.params.id),userId:req.userId!},data:parsed.data
+  });
+  if (!result.count) return res.status(404).json({message:"Project not found"});
+  res.json({success:true,data:parsed.data});
+});
+
+router.post("/:id/evaluations", async (req:AuthRequest,res)=>{
   const projectId = String(req.params.id);
-
-  const parsed = runEvaluationSchema.safeParse(req.body);
-
-  if (!parsed.success) {
-    return res.status(400).json({
-      success: false,
-      errors: parsed.error.flatten()
-    });
+  const parsed = runEvaluationSchema.merge(submission).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({message:"Invalid evaluation inputs"});
+  const project = await prisma.project.findFirst({where:{id:projectId,userId:req.userId!}});
+  if (!project) return res.status(404).json({message:"Project not found"});
+  try {
+    const data = await startRun(projectId,{...parsed.data,
+      name:parsed.data.name ?? ("Evaluation "+new Date().toISOString())});
+    res.status(202).json({success:true,data});
+  } catch (error) {
+    res.status(400).json({message:error instanceof Error && !("code" in error) ? error.message : "Cannot start evaluation"});
   }
-
-  const project = await prisma.project.findFirst({
-    where: {
-      id: projectId,
-      userId: req.userId!
-    }
-  });
-
-  if (!project) {
-    return res.status(404).json({
-      success: false,
-      message: "Project not found"
-    });
-  }
-
-  const dataset = await prisma.dataset.findFirst({
-    where: {
-      id: parsed.data.datasetId,
-      projectId: project.id
-    }
-  });
-
-  if (!dataset) {
-    return res.status(404).json({
-      success: false,
-      message: "Dataset not found"
-    });
-  }
-
-  const experiment = await prisma.experiment.create({
-    data: {
-      projectId: project.id,
-      datasetId: dataset.id,
-      name:
-        parsed.data.name ??
-        `Evaluation ${new Date().toISOString()}`,
-      model: project.model,
-      useCache: parsed.data.useCache,
-      failOnRegression: parsed.data.failOnRegression,
-      allowedQualityDrop: parsed.data.allowedQualityDrop
-    }
-  });
-
-  await evaluationQueue.add("run", {
-    experimentId: experiment.id
-  });
-
-  res.status(202).json({
-    success: true,
-    data: experiment
-  });
 });
 
 router.get("/:id/experiments", async (req: AuthRequest, res) => {
@@ -503,6 +464,7 @@ router.get("/:id/experiments", async (req: AuthRequest, res) => {
   }
 
   const experiments = await prisma.experiment.findMany({
+    omit: { snapshot: true },
     where: {
       projectId: project.id
     },
@@ -513,7 +475,7 @@ router.get("/:id/experiments", async (req: AuthRequest, res) => {
 
   res.json({
     success: true,
-    data: experiments
+    data: experiments.map(e=>({...e,regressionPassed:e.regressionDelta==null?null:e.regressionPassed}))
   });
 });
 
@@ -532,7 +494,7 @@ router.get(
           userId: req.userId!
         },
         include: {
-          baseline: true
+          datasets: {select:{baselineExperimentId:true}}
         }
       });
 
@@ -548,6 +510,7 @@ router.get(
        */
       const experiments =
         await prisma.experiment.findMany({
+          omit: { snapshot: true },
           where: {
             projectId: project.id
           },
@@ -988,24 +951,15 @@ router.get(
         | number
         | null = null;
 
-      if (project.baseline?.experimentId) {
-        const baselineExperiment =
-          experiments.find(
-            (experiment) =>
-              experiment.id ===
-              project.baseline!
-                .experimentId
-          );
-
-        baselineQuality =
-          baselineExperiment
-            ?.qualityScore ?? null;
+      const baselines = project.datasets.map(d=>d.baselineExperimentId).filter(Boolean);
+      if (baselines.length === 1) {
+        baselineQuality = experiments.find(e=>e.id===baselines[0])?.qualityScore ?? null;
       }
 
       const regressionPassedCount =
         experiments.filter(
           (experiment) =>
-            experiment.regressionPassed ===
+            experiment.regressionDelta != null && experiment.regressionPassed ===
             true
         ).length;
 
@@ -1302,17 +1256,12 @@ router.post(
       });
     }
 
-    const baseline = await prisma.baseline.upsert({
-      where: {
-        projectId: experiment.projectId
-      },
-      create: {
-        projectId: experiment.projectId,
-        experimentId: experiment.id
-      },
-      update: {
-        experimentId: experiment.id
-      }
+    if (experiment.status !== "COMPLETED" || experiment.qualityScore == null ||
+        !experiment.snapshot || !experiment.regressionPassed) {
+      return res.status(400).json({message:"Select a successful run created with snapshot support."});
+    }
+    const baseline = await prisma.dataset.update({
+      where:{id:experiment.datasetId}, data:{baselineExperimentId:experiment.id}
     });
 
     res.json({

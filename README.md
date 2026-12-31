@@ -1,3 +1,5 @@
+> Local review version: see [implementation plan and demo](docs/LOCAL-REVIEW.md) for the updated setup, baseline rules and CI requirements.
+
 # Qubrid EvalOps
 
 A CI/CD regression-testing platform for AI applications powered by Qubrid.

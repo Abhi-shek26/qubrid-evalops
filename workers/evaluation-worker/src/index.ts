@@ -105,6 +105,7 @@ async function infer(args: {
    */
 
   if (args.useCache) {
+    const lookupStart = performance.now();
     const hit =
       await cache.get(keyInput);
 
@@ -132,7 +133,7 @@ async function infer(args: {
         cachedInputTokens:
           hit.cachedInputTokens ?? 0,
 
-        latencyMs: 1,
+        latencyMs: Math.round(performance.now() - lookupStart),
 
         originalLatencyMs:
           hit.originalLatencyMs,
@@ -310,7 +311,7 @@ async function run(job: Job) {
     `\n[EVALUATION START] ${experimentId}`
   );
 
-  const experiment =
+  const stored =
     await prisma.experiment.findUnique({
       where: {
         id: experimentId
@@ -331,11 +332,19 @@ async function run(job: Job) {
       }
     });
 
-  if (!experiment) {
+  if (!stored) {
     throw new Error(
       "Experiment not found"
     );
   }
+
+  // Legacy queued runs can still finish, but cannot become baselines.
+  const snapshot = stored.snapshot ? JSON.parse(stored.snapshot) : null;
+  const experiment: typeof stored = snapshot ? {
+    ...stored,
+    project: {...stored.project, ...snapshot.config, evaluators:snapshot.suite.evaluators},
+    dataset: {...stored.dataset, testCases:snapshot.suite.testCases}
+  } : stored;
 
   console.log(
     `[EVALUATION] Dataset contains ${experiment.dataset.testCases.length} test cases`
@@ -384,6 +393,8 @@ async function run(job: Job) {
      * =====================================================
      */
 
+    if (!evaluatorDefs.length || !experiment.dataset.testCases.length)
+      throw new Error("No test cases or evaluators configured.");
     for (
       const testCase
       of experiment.dataset.testCases
@@ -398,7 +409,11 @@ async function run(job: Job) {
        * -----------------------------------------------------
        */
 
-      const response = await infer({
+      const response = snapshot?.outputs ? {
+        text: String(snapshot.outputs[results.length]), latencyMs:null,
+        promptTokens:null, completionTokens:null, totalTokens:null,
+        costUsd:null, uncachedCostUsd:null, cacheHit:false, cachedInputTokens:0
+      } : await infer({
         projectId:
           experiment.projectId,
 
@@ -550,6 +565,7 @@ async function run(job: Job) {
          * Final score = average score
          * Final pass = every evaluator passes
          */
+        if (!checks.length) throw new Error("No applicable evaluator for case " + testCase.id);
         score =
           checks.reduce(
             (sum, x) =>
@@ -685,43 +701,9 @@ async function run(job: Job) {
      * =====================================================
      */
 
-    const baseline =
-      await prisma.baseline.findUnique({
-        where: {
-          projectId:
-            experiment.projectId
-        }
-      });
-
-    let regressionPassed = true;
-
-    let regressionDelta:
-      number | null = null;
-
-    if (baseline) {
-      const base =
-        await prisma.experiment.findUnique(
-          {
-            where: {
-              id:
-                baseline.experimentId
-            }
-          }
-        );
-
-      if (
-        base?.qualityScore !=
-        null
-      ) {
-        regressionDelta =
-          m.qualityScore -
-          base.qualityScore;
-
-        regressionPassed =
-          regressionDelta >=
-          -experiment.allowedQualityDrop;
-      }
-    }
+    const baseline = snapshot?.baseline;
+    const regressionDelta = baseline ? Number((m.qualityScore - baseline.qualityScore).toFixed(8)) : null;
+    const regressionPassed = regressionDelta === null || regressionDelta >= -experiment.allowedQualityDrop;
 
     /*
      * =====================================================
@@ -796,7 +778,7 @@ async function run(job: Job) {
 
         errorMessage:
           error instanceof Error
-            ? error.message
+            ? error.message.slice(0, 950)
             : "Unknown error"
       }
     });

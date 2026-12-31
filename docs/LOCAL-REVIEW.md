@@ -1,0 +1,49 @@
+# EvalOps local review
+
+This branch starts from 9a522b7. No database, remote workflow, token or deployment needs to change to run the local tests.
+
+## Review the first milestone
+
+1. After installing dependencies, run `npm run prisma:generate` and build the shared, llm-cache, qubrid-client and eval-engine workspaces with their build scripts.
+2. Run `npm run test:review` from the repository root. The tests use an in-memory database and queue substitute, the real rule evaluator, a local HTTP server and the bundled GitHub Action. They do not exercise live GitHub, Redis, SQL Server or Qubrid.
+3. Run `node examples/support/run.cjs` in a scratch checkout to produce responses.json in the working directory. The example calls a deterministic customer support function. Change the function to return 60 days to demonstrate a regression. The test suite already simulates this change.
+
+## Try the UI on an isolated database
+
+Use a disposable SQL Server database and isolated Redis instance with the existing configuration. For a new empty test database use Prisma db push against apps/api/prisma/schema.prisma. Check the target before running. The two original migrations both create the core tables, so do not replay the full history blindly. For an existing installation, compare a backup copy with the Prisma schema and review the additive 20261230000000_review migration first. It expects the prior current schema. No automatic database update is part of this branch.
+
+After starting the web, API and worker services, create a project and add a dataset with these two cases.
+
+| Input | Expected output |
+| --- | --- |
+| Return period? | 30 days |
+| Shipping? | Free |
+
+1. Use one RULE evaluator with exact matching and no input filter. Set the allowed drop to 2 percentage points under Settings & CI.
+2. Select this dataset and paste the following responses into Settings & CI.
+
+```json
+[{"input":"Return period?","output":"30 days"},{"input":"Shipping?","output":"Free"}]
+```
+
+3. Run the evaluation and use Experiments to set the successful 100% run as baseline. Change 30 to 60 in the submitted answer only. Expect 50%, a drop of 50 percentage points and a failed experiment. A manual evaluation never creates a GitHub check.
+4. Each dataset has one active baseline. Use separate datasets to keep simultaneous application and model baselines. Existing project-wide baselines remain stored for rollback. Create new baselines because old runs have no frozen settings. Changed cases, evaluators or execution mode require a new reference. CI rejects missing references. A first manual run can establish one.
+5. Input matching requires unique exact strings. The submission must fit the API's 2 MB body limit. Only evaluator costs and timings are measured for imported answers. Snapshots contain submitted answers, test cases, evaluation rules and prompt settings. Use non-sensitive fixtures for this demo.
+
+## GitHub setup after review
+
+The existing workflow runs model evaluation using the trusted base revision of the action. Set EVALOPS_DATASET_ID as a repository variable and EVALOPS_API_URL, EVALOPS_PROJECT_ID and EVALOPS_CI_TOKEN as secrets. Use a reachable API and a baseline in model mode. The new action must be present on the base branch before using the new inputs.
+
+For application evaluation, examples/support/workflow.yml is an inactive template. After publishing a reviewed action, pin its full SHA in place of REVIEWED_SHA. Copy the template into the client application's workflows, configure the protected evalops-review environment with required review and use an application baseline. Run the client adapter in the unprivileged first job. The second job reads the JSON artifact and scores it with the project credential. Do not run arbitrary PR code with that credential. Submitted responses are client-reported and can be fabricated. Use a trusted harness before relying on this as a mandatory merge gate.
+
+Settings & CI polls experiment history every 15 seconds and links to the workflow. A failure before submission, a cancelled workflow or a polling timeout can differ from the recorded evaluation. GitHub remains authoritative for the workflow conclusion.
+
+## Remaining work in priority order
+
+| Milestone | Deliverable | Acceptance check |
+| --- | --- | --- |
+| 2. Reproducible setup | Reconcile existing migration histories on disposable databases, add service health checks and browser tests | Fresh and upgraded installations pass the demo without data loss |
+| 3. Client integration | Trusted test harness with endpoint adapter, response mapping, destination restrictions and timeouts | Changing the checked-out code alone fails the affected case |
+| 4. GitHub synchronization | GitHub App, verified webhooks, workflow generator, PR summary and manual dispatch | Cancelled and pre-submission failures appear separately from regressions |
+| 5. Comparisons | Side-by-side experiments, prompt versions, weighted rules, schema checks and performance thresholds | Reproduce price, latency and quality comparisons on the same test suite |
+| 6. Reliability | Bounded concurrency, retry safety, cancellation, live progress, retention and budgets | Load tests measure throughput and percentiles without duplicate scores or charges |

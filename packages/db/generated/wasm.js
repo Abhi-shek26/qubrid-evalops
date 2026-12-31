@@ -155,6 +155,7 @@ exports.Prisma.DatasetScalarFieldEnum = {
   projectId: 'projectId',
   name: 'name',
   description: 'description',
+  baselineExperimentId: 'baselineExperimentId',
   version: 'version',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -187,6 +188,8 @@ exports.Prisma.ExperimentScalarFieldEnum = {
   name: 'name',
   model: 'model',
   status: 'status',
+  snapshot: 'snapshot',
+  ciMetadata: 'ciMetadata',
   qualityScore: 'qualityScore',
   passRate: 'passRate',
   avgLatencyMs: 'avgLatencyMs',
