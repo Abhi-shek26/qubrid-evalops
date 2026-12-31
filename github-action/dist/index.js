@@ -35079,11 +35079,13 @@ async function main() {
                 const metric = (n) => typeof n === "number" ? n.toFixed(2) : "N/A";
                 await core.summary.addHeading("EvalOps evaluation")
                     .addTable([["Result", "Quality (%)", "Change (pp)"], [
-                        experiment.errorMessage ? "Execution error" : experiment.status === "FAILED" ? "Regression" : "Passed",
+                        experiment.errorMessage ? "Execution error" : experiment.gateFailures?.length ? "Threshold failed" : experiment.status === "FAILED" ? "Regression" : "Passed",
                         metric(experiment.qualityScore), metric(experiment.regressionDelta)
                     ]]).write();
             }
             if (experiment.status === "FAILED") {
+                if (experiment.gateFailures?.length)
+                    throw new Error("EvalOps limits failed: " + experiment.gateFailures.join(", "));
                 if (experiment.errorMessage || experiment.regressionDelta == null) {
                     throw new Error("Evaluation execution failed. See the experiment details.");
                 }

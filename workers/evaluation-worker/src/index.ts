@@ -1,3 +1,4 @@
+import { performanceReport } from "@qubrid-evalops/shared/dist/benchmark";
 import { askApplication } from "./application";
 import dotenv from "dotenv";
 dotenv.config();
@@ -705,6 +706,7 @@ async function run(job: Job) {
      * =====================================================
      */
 
+    const report=performanceReport(snapshot?.limits ?? {},m,results);
     const baseline = snapshot?.baseline;
     const regressionDelta = baseline ? Number((m.qualityScore - baseline.qualityScore).toFixed(8)) : null;
     const regressionPassed = regressionDelta === null || regressionDelta >= -experiment.allowedQualityDrop;
@@ -721,9 +723,9 @@ async function run(job: Job) {
       },
 
       data: {
+        snapshot: snapshot ? JSON.stringify({...snapshot,report}) : undefined,
         status:
-          experiment.failOnRegression &&
-          !regressionPassed
+          report.failures.length || (experiment.failOnRegression && !regressionPassed)
             ? "FAILED"
             : "COMPLETED",
 

@@ -1,3 +1,6 @@
+import { benchmarkSchema } from "@qubrid-evalops/shared/dist/benchmark";
+import { benchmark } from "../lib/runs";
+import { createHash } from "node:crypto";
 import { allowedTargets, targetSchema } from "@qubrid-evalops/shared/dist/target";
 import { Router } from "express";
 import crypto from "crypto";
@@ -105,8 +108,8 @@ router.get(
       });
     }
 
-    const snapshot = !req.ciProjectId && experiment.snapshot ? JSON.parse(experiment.snapshot) : null;
-    const baseline = snapshot?.baseline && experiment.regressionDelta != null
+    const snapshot = experiment.snapshot ? JSON.parse(experiment.snapshot) : null;
+    const baseline = !req.ciProjectId && snapshot?.baseline && experiment.regressionDelta != null
       ? await prisma.evaluationResult.findMany({
           where:{experimentId:snapshot.baseline.id,experiment:{projectId}},
           select:{testCaseId:true,actualOutput:true}
@@ -117,8 +120,13 @@ router.get(
       success: true,
       data: req.ciProjectId ? {
         id:experiment.id,status:experiment.status,qualityScore:experiment.qualityScore,
-        regressionDelta:experiment.regressionDelta,errorMessage:experiment.errorMessage ? "Execution failed" : null
+        regressionDelta:experiment.regressionDelta,gateFailures:snapshot?.report?.failures,errorMessage:experiment.errorMessage ? "Execution failed" : null
       } : { ...experiment, snapshot: undefined, target:snapshot?.target,
+        report:snapshot?.report,limits:snapshot?.limits,
+        suiteId:snapshot ? createHash("sha256").update(JSON.stringify(snapshot.suite)).digest("hex") : null,
+        promptVersion:snapshot?.suite.mode==="model" ? createHash("sha256").update(snapshot.config.systemPrompt ?? "").digest("hex").slice(0,10) : null,
+        prompt:snapshot?.suite.mode==="model" ? snapshot.config.systemPrompt ?? "" : null,
+        priced:!!(snapshot?.config.inputCostPerMillion && snapshot?.config.outputCostPerMillion && snapshot.suite.mode==="model"),
         results:experiment.results?.map(row=>({...row,baselineOutput:previous.get(row.testCaseId)})),
         regressionPassed:experiment.regressionDelta == null ? null : experiment.regressionPassed },
     });
@@ -440,6 +448,19 @@ router.patch("/:id/settings", async (req:AuthRequest,res)=>{
   });
   if (!result.count) return res.status(404).json({message:"Project not found"});
   res.json({success:true,data:parsed.data});
+});
+
+router.post("/:id/benchmarks",async(req:AuthRequest,res)=>{
+  const parsed=benchmarkSchema.safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({message:parsed.error.issues[0].message});
+  const id=String(req.params.id);
+  const owner=await prisma.project.findFirst({where:{id,userId:req.userId!},select:{id:true}});
+  if(!owner) return res.status(404).json({message:"Project not found"});
+  try {
+    res.status(202).json({success:true,data:await benchmark(id,parsed.data)});
+  } catch(error) {
+    res.status(400).json({message:error instanceof Error && !("code" in error) ? error.message : "Cannot start benchmark"});
+  }
 });
 
 router.post("/:id/evaluations", async (req:AuthRequest,res)=>{

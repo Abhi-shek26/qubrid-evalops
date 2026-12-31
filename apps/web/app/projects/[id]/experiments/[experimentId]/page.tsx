@@ -44,6 +44,7 @@ type TestResult = {
 };
 
 type Experiment = {
+  report?: {failures:string[];p95Ms:number|null};
   target?: {url:string;inputField:string;outputPath:string};
   id: string;
   name: string;
@@ -547,6 +548,7 @@ export default function ExperimentDetail() {
             <h1>
               {experiment.name}
             </h1>
+            {experiment.report?.failures.map(reason=><p key={reason} style={{color:"#ff9292"}}>Failed gate · {reason}</p>)}
             {experiment.target && <p style={{overflowWrap:"anywhere"}}>
               POST {experiment.target.url} · {experiment.target.inputField} → {experiment.target.outputPath}
             </p>}

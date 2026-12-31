@@ -58,6 +58,20 @@ For application evaluation, examples/support/workflow.yml is an inactive templat
 
 Settings & CI polls experiment history every 15 seconds and links to the workflow. A failure before submission, a cancelled workflow or a polling timeout can differ from the recorded evaluation. GitHub remains authoritative for the workflow conclusion.
 
+## Compare runs and benchmark models
+
+Open Compare and select a dataset. Choose up to five existing runs to inspect results without spending credits. Case-level comparison needs identical frozen test cases, evaluator definitions and execution mode. A model run stores its prompt with a short content identifier. Reuse that revision in variant 1 without changing the project defaults.
+
+To benchmark, configure two to five distinct model and prompt pairs. Enter provider model IDs and rates per million tokens. Confirming starts real uncached requests. Each batch freezes one suite and baseline, creates the experiments in a database transaction and submits the jobs in bulk. Rates apply to both generation and judge usage. Cached provider inputs use the standard input rate. An unpriced run has no comparable cost. Post-run cost limits do not prevent charges.
+
+P95 uses the nearest rank across per-case generation or application response times, excluding judge calls. Uploaded application answers lack this metric. Thresholds are inclusive. Quality regression and threshold failures are separate checks. The review launcher also accepts a project-specific CI configuration in the root .env, for example:
+
+```dotenv
+EVALOPS_CI_LIMITS='{"PROJECT_ID":{"minQuality":90,"minPassRate":85}}'
+```
+
+Optional maxP95Ms and maxCostUsd are for measured model runs. CI rejects incompatible gates on uploaded responses. Restart after changing settings. See GITHUB-REVIEW.md for the repository integration.
+
 ## Remaining work in priority order
 
 | Milestone | Deliverable | Acceptance check |

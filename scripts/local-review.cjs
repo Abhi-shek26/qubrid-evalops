@@ -70,7 +70,7 @@ async function main() {
     JWT_SECRET:randomBytes(32).toString("hex"),QUBRID_API_KEY:config.QUBRID_API_KEY||"offline-review",
     QUBRID_BASE_URL:config.QUBRID_BASE_URL||"https://platform.qubrid.com/v1"});
   const apiEnv={...env};
-  for(const name of ["EVALOPS_GITHUB_PROJECTS","EVALOPS_GITHUB_APP_ID","EVALOPS_GITHUB_PRIVATE_KEY","GITHUB_WEBHOOK_SECRET"]) {
+  for(const name of ["EVALOPS_CI_LIMITS","EVALOPS_GITHUB_PROJECTS","EVALOPS_GITHUB_APP_ID","EVALOPS_GITHUB_PRIVATE_KEY","GITHUB_WEBHOOK_SECRET"]) {
     apiEnv[name]=process.env[name] || config[name] || "";
     delete env[name];
   }

@@ -1,3 +1,5 @@
+import { benchmarkSchema, limitsSchema } from "@qubrid-evalops/shared/dist/benchmark";
+import { randomUUID } from "node:crypto";
 import { Target, verifyTarget } from "@qubrid-evalops/shared/dist/target";
 import { z } from "zod";
 import { Queue } from "bullmq";
@@ -24,9 +26,16 @@ export const metadata = z.object({
 });
 const queue = new Queue("evaluation",{connection:redis});
 
-export async function startRun(projectId:string, args:z.infer<typeof submission> & {
+type RunOptions = z.infer<typeof submission> & {
   name:string, useCache:boolean, target?:Target, ci?:z.infer<typeof metadata>
-}) {
+};
+export async function startRun(projectId:string, args:RunOptions) {
+  return (await enqueue(projectId,args))[0];
+}
+export async function benchmark(projectId:string, batch:z.infer<typeof benchmarkSchema>) {
+  return enqueue(projectId,{datasetId:batch.datasetId,name:"Benchmark",useCache:false},batch);
+}
+async function enqueue(projectId:string, args:RunOptions, batch?:z.infer<typeof benchmarkSchema>) {
   const dataset = await prisma.dataset.findFirst({
     where:{id:args.datasetId, projectId},
     include:{
@@ -50,19 +59,34 @@ export async function startRun(projectId:string, args:z.infer<typeof submission>
   }) : null;
   const baseline = compatibleBaseline(candidate,suite);
   if (args.ci && !baseline) throw new Error("Set a completed baseline for this dataset, evaluator set and execution mode first.");
-  const snapshot = JSON.stringify({suite,outputs,target,baseline,config:{systemPrompt,temperature,topP,
-    maxTokens,inputCostPerMillion,cachedInputCostPerMillion,outputCostPerMillion}});
-  const run = await prisma.experiment.create({data:{
-    projectId,datasetId:dataset.id,name:args.name,model:target?"Application API":outputs?"Client application":project.model,
-    snapshot,ciMetadata:args.ci?JSON.stringify(args.ci):null,
-    useCache:!target && !outputs && !args.ci && args.useCache,
-    failOnRegression:true,allowedQualityDrop:project.allowedQualityDrop
-  }});
+  const batchId=batch ? randomUUID() : undefined;
+  const limits=batch?.limits ?? (args.ci ? limitsSchema.parse(JSON.parse(process.env.EVALOPS_CI_LIMITS || "{}")[projectId] ?? {}) : {});
+  if (!batch && limits.maxCostUsd!=null && (outputs || !inputCostPerMillion || !outputCostPerMillion))
+    throw new Error("Cost gates require priced model runs.");
+  if(outputs && limits.maxP95Ms!=null) throw new Error("Uploaded answers have no measured latency.");
+  const entries=(batch?.variants ?? [undefined]).map((variant,i)=>{
+    const config={systemPrompt,temperature,topP,maxTokens,inputCostPerMillion,
+      cachedInputCostPerMillion,outputCostPerMillion,...variant};
+    if (variant) config.cachedInputCostPerMillion=variant.inputCostPerMillion;
+    const snapshot=JSON.stringify({suite,outputs,target,baseline,config,batchId,limits});
+    return prisma.experiment.create({data:{
+      projectId,datasetId:dataset.id,name:batch?"Benchmark "+batchId?.slice(0,8)+" / "+(i+1):args.name,
+      model:variant?.model ?? (target?"Application API":outputs?"Client application":project.model),
+      snapshot,ciMetadata:args.ci?JSON.stringify(args.ci):null,
+      useCache:!target && !outputs && !args.ci && args.useCache,
+      failOnRegression:true,allowedQualityDrop:project.allowedQualityDrop
+    }});
+  });
+  const runs=batch ? await prisma.$transaction(entries) : [await entries[0]];
+  const jobs=runs.map(run=>({name:"run",data:{experimentId:run.id},
+    opts:{jobId:run.id,removeOnComplete:100,removeOnFail:100}}));
   try {
-    await queue.add("run",{experimentId:run.id},{jobId:run.id,removeOnComplete:100,removeOnFail:100});
+    if (batch) await queue.addBulk(jobs);
+    else await queue.add("run",jobs[0].data,jobs[0].opts);
   } catch {
-    await prisma.experiment.update({where:{id:run.id},data:{status:"FAILED",errorMessage:"Could not queue evaluation"}});
+    await prisma.experiment.updateMany({where:{id:{in:runs.map(r=>r.id)},status:"QUEUED"},
+      data:{status:"FAILED",errorMessage:"Could not queue evaluation"}});
     throw new Error("Could not queue evaluation");
   }
-  return {id:run.id,experimentId:run.id,status:run.status};
+  return runs.map(run=>({id:run.id,experimentId:run.id,status:run.status}));
 }

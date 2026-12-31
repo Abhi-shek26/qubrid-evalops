@@ -105,7 +105,7 @@ export default function Integration() {
           <a className="btn-secondary btn-sm" href={"/projects/"+id+"/experiments/"+run.id}>{run.name}</a>
           <span>{meta.repository} {meta.commitSha?.slice(0,8)}</span>
           <strong style={{color:run.status==="FAILED"?"#ff9292":"#b6c0d9"}}>
-            {run.errorMessage?"Execution error":run.status==="FAILED"?"Regression failed":run.status}
+            {run.errorMessage?"Execution error":run.status==="FAILED"?"Evaluation failed":run.status}
           </strong>
           {run.qualityScore!=null && <span>{run.qualityScore.toFixed(2)}% quality</span>}
           {run.regressionDelta!=null && <span>{run.regressionDelta.toFixed(2)} pp</span>}

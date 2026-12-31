@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-export type ProjectTab = "overview" | "datasets" | "evaluators" | "experiments" | "integration";
+export type ProjectTab = "overview" | "datasets" | "evaluators" | "experiments" | "integration" | "compare";
 
 interface Props {
   projectId: string;
@@ -19,6 +19,7 @@ export default function ProjectNav({ projectId, active }: Props) {
     { key: "datasets", label: "Datasets", href: `/projects/${projectId}/datasets` },
     { key: "evaluators", label: "Evaluators", href: `/projects/${projectId}/evaluators` },
     { key: "experiments", label: "Experiments", href: `/projects/${projectId}/experiments` },
+    { key: "compare", label: "Compare", href: `/projects/${projectId}/compare` },
     { key: "integration", label: "Settings & CI", href: `/projects/${projectId}/integration` },
   ];
 
