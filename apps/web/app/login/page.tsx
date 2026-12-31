@@ -95,7 +95,7 @@ function LoginForm() {
           </button>
         </form>
         <p className="auth-switch">
-          No account yet? <Link href="/register">Create one</Link>
+          <Link href="/demo">Explore as a guest</Link> · No account yet? <Link href="/register">Create one</Link>
         </p>
       </div>
     </main>

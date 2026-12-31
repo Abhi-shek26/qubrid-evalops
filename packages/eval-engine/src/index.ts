@@ -282,12 +282,7 @@ class RuleEvaluator implements Evaluator {
     }
 
     if (!checks.length) {
-      return {
-        score: 1,
-        passed: true,
-        reason:
-          "No rule constraints configured.",
-      };
+      throw new Error("No rule constraints configured.");
     }
 
     const passedChecks =

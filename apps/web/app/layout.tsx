@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./workspace.css";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Navbar from "../components/Navbar";

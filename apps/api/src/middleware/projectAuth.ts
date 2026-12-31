@@ -37,10 +37,9 @@ export async function projectAuth(
    * First try the normal JWT.
    */
   try {
-    const decoded = jwt.verify(
-      token,
-      config.jwtSecret
-    ) as { userId: string };
+    const decoded = jwt.verify(token, config.jwtSecret, {algorithms:["HS256"]});
+    if(typeof decoded==="string" || typeof decoded.userId!=="string" || !decoded.userId.trim() ||
+       typeof decoded.exp!=="number") throw Error("Invalid session");
 
     req.userId = decoded.userId;
 
@@ -82,10 +81,7 @@ export async function projectAuth(
 
     return next();
   } catch (error) {
-    console.error(
-      "Project authentication error:",
-      error
-    );
+    console.error(JSON.stringify({event:"Project authentication error:"}));
 
     return res.status(500).json({
       success: false,

@@ -1,3 +1,7 @@
+import { benchmarkSchema } from "@qubrid-evalops/shared/dist/benchmark";
+import { benchmark } from "../lib/runs";
+import { createHash } from "node:crypto";
+import { allowedTargets, targetSchema } from "@qubrid-evalops/shared/dist/target";
 import { Router } from "express";
 import crypto from "crypto";
 import { prisma } from "../lib/prisma";
@@ -13,14 +17,9 @@ import {
   createEvaluatorSchema,
   runEvaluationSchema
 } from "@qubrid-evalops/shared";
-import { Queue } from "bullmq";
-import { redis } from "../lib/redis";
+import { settings, startRun, submission } from "../lib/runs";
 
 const router = Router();
-
-const evaluationQueue = new Queue("evaluation", {
-  connection: redis,
-});
 
 /*
  * This route supports BOTH:
@@ -91,6 +90,7 @@ router.get(
         },
         include: {
           results: {
+            take: req.ciProjectId ? 0 : undefined,
             orderBy: {
               createdAt: "asc",
             },
@@ -108,9 +108,27 @@ router.get(
       });
     }
 
+    const snapshot = experiment.snapshot ? JSON.parse(experiment.snapshot) : null;
+    const baseline = !req.ciProjectId && snapshot?.baseline && experiment.regressionDelta != null
+      ? await prisma.evaluationResult.findMany({
+          where:{experimentId:snapshot.baseline.id,experiment:{projectId}},
+          select:{testCaseId:true,actualOutput:true}
+        }) : [];
+    const previous = new Map(baseline.map(r=>[r.testCaseId,r.actualOutput]));
+
     return res.json({
       success: true,
-      data: experiment,
+      data: req.ciProjectId ? {
+        id:experiment.id,status:experiment.status,qualityScore:experiment.qualityScore,
+        regressionDelta:experiment.regressionDelta,gateFailures:snapshot?.report?.failures,errorMessage:experiment.errorMessage ? "Execution failed" : null
+      } : { ...experiment, snapshot: undefined, target:snapshot?.target,
+        report:snapshot?.report,limits:snapshot?.limits,
+        suiteId:snapshot ? createHash("sha256").update(JSON.stringify(snapshot.suite)).digest("hex") : null,
+        promptVersion:snapshot?.suite.mode==="model" ? createHash("sha256").update(snapshot.config.systemPrompt ?? "").digest("hex").slice(0,10) : null,
+        prompt:snapshot?.suite.mode==="model" ? snapshot.config.systemPrompt ?? "" : null,
+        priced:!!(snapshot?.config.inputCostPerMillion && snapshot?.config.outputCostPerMillion && snapshot.suite.mode==="model"),
+        results:experiment.results?.map(row=>({...row,baselineOutput:previous.get(row.testCaseId)})),
+        regressionPassed:experiment.regressionDelta == null ? null : experiment.regressionPassed },
     });
   }
 );
@@ -120,9 +138,46 @@ router.get(
  */
 router.use(auth);
 
+router.post("/:id/experiments/:experimentId/cancel",async(req:AuthRequest,res)=>{
+  const result=await prisma.experiment.updateMany({
+    where:{id:String(req.params.experimentId),projectId:String(req.params.id),
+      project:{userId:req.userId!},status:{in:["RUNNING","QUEUED"]}},
+    data:{status:"CANCELLED"}
+  });
+  if(!result.count) return res.status(409).json({message:"Run is unavailable or already finished."});
+  res.json({success:true,data:{status:"CANCELLED"}});
+});
+
+router.get("/:id/experiments/:experimentId/progress",async(req:AuthRequest,res)=>{
+  const where={id:String(req.params.experimentId),projectId:String(req.params.id),project:{userId:req.userId!}};
+  const initial=await prisma.experiment.findFirst({where,select:{snapshot:true}});
+  if(!initial)return res.sendStatus(404);
+  const total=initial.snapshot ? JSON.parse(initial.snapshot).suite.testCases.length : null;
+  res.set({"Content-Type":"text/event-stream","Cache-Control":"no-cache, no-transform","X-Accel-Buffering":"no"});
+  res.flushHeaders();
+  const until=Date.now()+120000;
+  try{
+    while(!res.destroyed && Date.now()<until){
+      const row=await prisma.experiment.findFirst({where,select:{status:true,_count:{select:{results:true}}}});
+      if(!row || res.destroyed) break;
+      const event={status:row.status,finished:row._count.results,total};
+      if(!res.write("data: "+JSON.stringify(event)+"\n\n")) break;
+      if(!["QUEUED","RUNNING"].includes(row.status))break;
+      await new Promise(resolve=>setTimeout(resolve,750));
+    }
+  }finally{res.end();}
+});
+
+
 router.get("/", async (req: AuthRequest, res) => {
   const projects = await prisma.project.findMany({
     where: { userId: req.userId! },
+    include:{
+      _count:{select:{datasets:true,evaluators:true,experiments:true}},
+      experiments:{take:1,orderBy:{createdAt:"desc"},select:{
+        id:true,status:true,name:true,createdAt:true,qualityScore:true,regressionDelta:true
+      }}
+    },
     orderBy: { createdAt: "desc" }
   });
 
@@ -164,10 +219,11 @@ router.get("/:id", async (req: AuthRequest, res) => {
       datasets: true,
       evaluators: true,
       experiments: {
+        omit: { snapshot: true },
         orderBy: { createdAt: "desc" },
         take: 20
       },
-      baseline: true
+
     }
   });
 
@@ -180,7 +236,7 @@ router.get("/:id", async (req: AuthRequest, res) => {
 
   res.json({
     success: true,
-    data: project
+    data: {...project,targets:allowedTargets(project.id)}
   });
 });
 
@@ -334,10 +390,7 @@ router.post(
           `Dataset version ${nextVersion} created successfully`
       });
     } catch (error) {
-      console.error(
-        "Dataset version creation error:",
-        error
-      );
+      console.error(JSON.stringify({event:"Dataset version creation error:"}));
 
       return res.status(500).json({
         success: false,
@@ -421,68 +474,42 @@ router.post("/:id/evaluators", async (req: AuthRequest, res) => {
   });
 });
 
-router.post("/:id/evaluations", async (req: AuthRequest, res) => {
+router.patch("/:id/settings", async (req:AuthRequest,res)=>{
+  const parsed = settings.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({message:"Check model, prompt and allowed drop (0-100)."});
+  const result = await prisma.project.updateMany({
+    where:{id:String(req.params.id),userId:req.userId!},data:parsed.data
+  });
+  if (!result.count) return res.status(404).json({message:"Project not found"});
+  res.json({success:true,data:parsed.data});
+});
+
+router.post("/:id/benchmarks",async(req:AuthRequest,res)=>{
+  const parsed=benchmarkSchema.safeParse(req.body);
+  if(!parsed.success) return res.status(400).json({message:parsed.error.issues[0].message});
+  const id=String(req.params.id);
+  const owner=await prisma.project.findFirst({where:{id,userId:req.userId!},select:{id:true}});
+  if(!owner) return res.status(404).json({message:"Project not found"});
+  try {
+    res.status(202).json({success:true,data:await benchmark(id,parsed.data)});
+  } catch(error) {
+    res.status(400).json({message:error instanceof Error && error.name==="Error" && !("code" in error) ? error.message : "Cannot start benchmark"});
+  }
+});
+
+router.post("/:id/evaluations", async (req:AuthRequest,res)=>{
   const projectId = String(req.params.id);
-
-  const parsed = runEvaluationSchema.safeParse(req.body);
-
-  if (!parsed.success) {
-    return res.status(400).json({
-      success: false,
-      errors: parsed.error.flatten()
-    });
+  const parsed = runEvaluationSchema.merge(submission).extend({target:targetSchema.optional()}).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({message:"Invalid evaluation inputs"});
+  const project = await prisma.project.findFirst({where:{id:projectId,userId:req.userId!}});
+  if (!project) return res.status(404).json({message:"Project not found"});
+  try {
+    const data = await startRun(projectId,{...parsed.data,
+      name:parsed.data.name ?? ("Evaluation "+new Date().toISOString())});
+    res.status(202).json({success:true,data});
+  } catch (error) {
+    res.status(400).json({message:error instanceof Error && error.name==="Error" && !("code" in error) ? error.message : "Cannot start evaluation"});
   }
-
-  const project = await prisma.project.findFirst({
-    where: {
-      id: projectId,
-      userId: req.userId!
-    }
-  });
-
-  if (!project) {
-    return res.status(404).json({
-      success: false,
-      message: "Project not found"
-    });
-  }
-
-  const dataset = await prisma.dataset.findFirst({
-    where: {
-      id: parsed.data.datasetId,
-      projectId: project.id
-    }
-  });
-
-  if (!dataset) {
-    return res.status(404).json({
-      success: false,
-      message: "Dataset not found"
-    });
-  }
-
-  const experiment = await prisma.experiment.create({
-    data: {
-      projectId: project.id,
-      datasetId: dataset.id,
-      name:
-        parsed.data.name ??
-        `Evaluation ${new Date().toISOString()}`,
-      model: project.model,
-      useCache: parsed.data.useCache,
-      failOnRegression: parsed.data.failOnRegression,
-      allowedQualityDrop: parsed.data.allowedQualityDrop
-    }
-  });
-
-  await evaluationQueue.add("run", {
-    experimentId: experiment.id
-  });
-
-  res.status(202).json({
-    success: true,
-    data: experiment
-  });
 });
 
 router.get("/:id/experiments", async (req: AuthRequest, res) => {
@@ -503,6 +530,7 @@ router.get("/:id/experiments", async (req: AuthRequest, res) => {
   }
 
   const experiments = await prisma.experiment.findMany({
+    omit: { snapshot: true },
     where: {
       projectId: project.id
     },
@@ -513,7 +541,7 @@ router.get("/:id/experiments", async (req: AuthRequest, res) => {
 
   res.json({
     success: true,
-    data: experiments
+    data: experiments.map(e=>({...e,regressionPassed:e.regressionDelta==null?null:e.regressionPassed}))
   });
 });
 
@@ -532,7 +560,7 @@ router.get(
           userId: req.userId!
         },
         include: {
-          baseline: true
+          datasets: {select:{baselineExperimentId:true}}
         }
       });
 
@@ -548,6 +576,7 @@ router.get(
        */
       const experiments =
         await prisma.experiment.findMany({
+          omit: { snapshot: true },
           where: {
             projectId: project.id
           },
@@ -814,6 +843,7 @@ router.get(
         >();
 
       for (const experiment of experiments) {
+        if(experiment.qualityScore==null) continue;
         const model =
           experiment.model;
 
@@ -938,7 +968,7 @@ router.get(
         );
 
       const qualityValues =
-        completed
+        experiments
           .map(
             (experiment) =>
               experiment.qualityScore
@@ -950,7 +980,7 @@ router.get(
           );
 
       const latencyValues =
-        completed
+        experiments
           .map(
             (experiment) =>
               experiment.avgLatencyMs
@@ -977,35 +1007,21 @@ router.get(
           0
         );
 
-      const latest =
-        experiments.length
-          ? experiments[
-              experiments.length - 1
-            ]
-          : null;
+      const latest = [...experiments].reverse().find(e=>e.qualityScore!=null);
 
       let baselineQuality:
         | number
         | null = null;
 
-      if (project.baseline?.experimentId) {
-        const baselineExperiment =
-          experiments.find(
-            (experiment) =>
-              experiment.id ===
-              project.baseline!
-                .experimentId
-          );
-
-        baselineQuality =
-          baselineExperiment
-            ?.qualityScore ?? null;
+      const baselines = project.datasets.map(d=>d.baselineExperimentId).filter(Boolean);
+      if (baselines.length === 1) {
+        baselineQuality = experiments.find(e=>e.id===baselines[0])?.qualityScore ?? null;
       }
 
       const regressionPassedCount =
         experiments.filter(
           (experiment) =>
-            experiment.regressionPassed ===
+            experiment.regressionDelta != null && experiment.regressionPassed ===
             true
         ).length;
 
@@ -1063,10 +1079,7 @@ router.get(
         }
       });
     } catch (error) {
-      console.error(
-        "Analytics error:",
-        error
-      );
+      console.error(JSON.stringify({event:"Analytics error:"}));
 
       return res.status(500).json({
         success: false,
@@ -1265,10 +1278,7 @@ router.post(
         message: `${result.count} test cases imported successfully`
       });
     } catch (error) {
-      console.error(
-        "Bulk test case import error:",
-        error
-      );
+      console.error(JSON.stringify({event:"Bulk test case import error:"}));
 
       return res.status(500).json({
         success: false,
@@ -1302,17 +1312,12 @@ router.post(
       });
     }
 
-    const baseline = await prisma.baseline.upsert({
-      where: {
-        projectId: experiment.projectId
-      },
-      create: {
-        projectId: experiment.projectId,
-        experimentId: experiment.id
-      },
-      update: {
-        experimentId: experiment.id
-      }
+    if (experiment.status !== "COMPLETED" || experiment.qualityScore == null ||
+        !experiment.snapshot || !experiment.regressionPassed) {
+      return res.status(400).json({message:"Select a successful run created with snapshot support."});
+    }
+    const baseline = await prisma.dataset.update({
+      where:{id:experiment.datasetId}, data:{baselineExperimentId:experiment.id}
     });
 
     res.json({
@@ -1398,18 +1403,10 @@ router.post(
       /*
        * Replace any existing CI token.
        */
-      await prisma.projectCiToken.deleteMany({
-        where: {
-          projectId
-        }
-      });
-
-      await prisma.projectCiToken.create({
-        data: {
-          projectId,
-          tokenHash,
-          tokenPrefix
-        }
+      await prisma.projectCiToken.upsert({
+        where:{projectId},
+        create:{projectId,tokenHash,tokenPrefix},
+        update:{tokenHash,tokenPrefix,revokedAt:null,createdAt:new Date()}
       });
 
       return res.status(201).json({
@@ -1422,10 +1419,7 @@ router.post(
           "CI token generated successfully. Store it securely because it will not be shown again."
       });
     } catch (error) {
-      console.error(
-        "CI token generation error:",
-        error
-      );
+      console.error(JSON.stringify({event:"CI token generation error:"}));
 
       return res.status(500).json({
         success: false,
@@ -1473,10 +1467,7 @@ router.delete(
         message: "CI token revoked successfully"
       });
     } catch (error) {
-      console.error(
-        "CI token revocation error:",
-        error
-      );
+      console.error(JSON.stringify({event:"CI token revocation error:"}));
 
       return res.status(500).json({
         success: false,

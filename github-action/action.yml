@@ -2,6 +2,9 @@ name: EvalOps Regression Test
 description: Run a Qubrid EvalOps evaluation and fail the workflow on regression.
 
 inputs:
+  responses-file:
+    description: Optional JSON array of application input/output pairs
+    required: false
   api-url:
     description: EvalOps API URL
     required: true

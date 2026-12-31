@@ -44,7 +44,8 @@ export default function Home() {
           regressions in CI.
         </p>
         <div className="hero-actions">
-          <Link href="/register" className="btn">Get started</Link>
+          <Link href="/demo" className="btn">Explore guest demo →</Link>
+          <Link href="/register" className="btn btn-secondary">Get started</Link>
           <Link href="/login" className="btn btn-secondary">Login</Link>
         </div>
       </section>

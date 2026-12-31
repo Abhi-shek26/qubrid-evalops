@@ -20,6 +20,8 @@ type TestResult = {
   id: string;
   testCaseId: string;
   actualOutput: string;
+  baselineOutput?: string;
+  testCase?: {input:string; expectedOutput?:string|null};
   score: number;
   passed: boolean;
 
@@ -42,6 +44,8 @@ type TestResult = {
 };
 
 type Experiment = {
+  report?: {failures:string[];p95Ms:number|null};
+  target?: {url:string;inputField:string;outputPath:string};
   id: string;
   name: string;
   model: string;
@@ -201,31 +205,56 @@ export default function ExperimentDetail() {
     experimentId,
   ]);
 
-  /*
-   * Automatically refresh a running experiment.
-   */
-  useEffect(() => {
-    if (
-      !experiment ||
-      (experiment.status !==
-        "QUEUED" &&
-        experiment.status !==
-          "RUNNING")
-    ) {
-      return;
+  const [progress,setProgress]=useState<{finished:number;total:number|null;status:string}|null>(null);
+  const [cancelling,setCancelling]=useState(false);
+  const active=experiment?.status==="RUNNING" || experiment?.status==="QUEUED";
+  const runUrl=API_URL+"/api/v1/projects/"+projectId+"/experiments/"+experimentId;
+
+  useEffect(()=>{
+    if(!active)return;
+    const controller=new AbortController();
+    let timer:ReturnType<typeof setTimeout>;
+    async function listen(){
+      try {
+        const response=await fetch(runUrl+"/progress",{headers:authHeaders(),signal:controller.signal});
+        if(!response.ok || !response.body)throw Error("Stream unavailable");
+        const reader=response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer="";
+        while(!controller.signal.aborted){
+          const {value,done}=await reader.read();
+          if(done)break;
+          buffer+=value;
+          const events=buffer.split("\n\n");
+          buffer=events.pop() || "";
+          for(const event of events){
+            if(!event.startsWith("data: "))continue;
+            const update=JSON.parse(event.slice(6));
+            setProgress(update);
+            if(!["RUNNING","QUEUED"].includes(update.status)){
+              await loadExperiment();
+              return;
+            }
+          }
+        }
+      } catch {
+        if(!controller.signal.aborted)await loadExperiment();
+      }
+      if(!controller.signal.aborted)timer=setTimeout(listen,2000);
     }
+    listen();
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[active,runUrl]);
 
-    const interval =
-      setInterval(() => {
-        loadExperiment();
-      }, 2000);
-
-    return () =>
-      clearInterval(interval);
-  }, [
-    experiment?.status,
-    experimentId,
-  ]);
+  async function cancel(){
+    if(!confirm("Cancel this evaluation? In-flight requests can finish and incur charges."))return;
+    setCancelling(true);
+    try{
+      const response=await fetch(runUrl+"/cancel",{method:"POST",headers:authHeaders()});
+      if(!response.ok && response.status!==409)throw Error("Unable to cancel");
+      await loadExperiment();
+    }catch{alert("Cancellation failed. Check the connection and try again.");}
+    finally{setCancelling(false);}
+  }
 
   function statusBadge(
     status: string
@@ -493,6 +522,12 @@ export default function ExperimentDetail() {
   return (
     <main>
       <ProjectNav projectId={projectId} active="experiments" />
+      {active && <section className="card" aria-live="polite">
+        <p>{progress?.status ?? experiment.status} · {progress?.finished ?? 0} of {progress?.total ?? "…"} cases saved</p>
+        <progress style={{width:"100%",marginBottom:16}} value={progress?.finished ?? 0} max={progress?.total || 1}/>
+        <button disabled={cancelling} onClick={cancel}>Cancel evaluation</button>
+      </section>}
+      {experiment.status==="CANCELLED" && <p>Cancelled. Saved results may include the last in-flight batch.</p>}
       {/* BACK */}
 
       <div
@@ -544,6 +579,10 @@ export default function ExperimentDetail() {
             <h1>
               {experiment.name}
             </h1>
+            {experiment.report?.failures.map(reason=><p key={reason} style={{color:"#ff9292"}}>Failed gate · {reason}</p>)}
+            {experiment.target && <p style={{overflowWrap:"anywhere"}}>
+              POST {experiment.target.url} · {experiment.target.inputField} → {experiment.target.outputPath}
+            </p>}
 
             <p
               style={{
@@ -588,7 +627,7 @@ export default function ExperimentDetail() {
 
           <div>
             {statusBadge(
-              experiment.status
+              active && progress ? progress.status : experiment.status
             )}
           </div>
         </div>
@@ -1340,6 +1379,15 @@ export default function ExperimentDetail() {
                           </div>
                         </div>
 
+                        {result.testCase && <div style={{marginTop:20,overflowWrap:"anywhere"}}>
+                          <small>Input</small>
+                          <p>{result.testCase.input}</p>
+                          {result.testCase.expectedOutput && <p>Expected · {result.testCase.expectedOutput}</p>}
+                        </div>}
+                        {result.baselineOutput !== undefined && <div style={{overflowWrap:"anywhere"}}>
+                          <small>Baseline answer · {result.baselineOutput===result.actualOutput ? "Unchanged" : "Changed"}</small>
+                          <p style={{whiteSpace:"pre-wrap"}}>{result.baselineOutput}</p>
+                        </div>}
                         {/* ACTUAL OUTPUT */}
 
                         <div

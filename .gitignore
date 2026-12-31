@@ -15,3 +15,7 @@ packages/db/generated/
 
 !github-action/dist/
 !github-action/dist/**
+.review-secrets/
+
+*.tsbuildinfo
+/github-action/build/

@@ -4070,6 +4070,7 @@ export namespace Prisma {
     projectId: string | null
     name: string | null
     description: string | null
+    baselineExperimentId: string | null
     version: number | null
     createdAt: Date | null
     updatedAt: Date | null
@@ -4080,6 +4081,7 @@ export namespace Prisma {
     projectId: string | null
     name: string | null
     description: string | null
+    baselineExperimentId: string | null
     version: number | null
     createdAt: Date | null
     updatedAt: Date | null
@@ -4090,6 +4092,7 @@ export namespace Prisma {
     projectId: number
     name: number
     description: number
+    baselineExperimentId: number
     version: number
     createdAt: number
     updatedAt: number
@@ -4110,6 +4113,7 @@ export namespace Prisma {
     projectId?: true
     name?: true
     description?: true
+    baselineExperimentId?: true
     version?: true
     createdAt?: true
     updatedAt?: true
@@ -4120,6 +4124,7 @@ export namespace Prisma {
     projectId?: true
     name?: true
     description?: true
+    baselineExperimentId?: true
     version?: true
     createdAt?: true
     updatedAt?: true
@@ -4130,6 +4135,7 @@ export namespace Prisma {
     projectId?: true
     name?: true
     description?: true
+    baselineExperimentId?: true
     version?: true
     createdAt?: true
     updatedAt?: true
@@ -4227,6 +4233,7 @@ export namespace Prisma {
     projectId: string
     name: string
     description: string | null
+    baselineExperimentId: string | null
     version: number
     createdAt: Date
     updatedAt: Date
@@ -4256,6 +4263,7 @@ export namespace Prisma {
     projectId?: boolean
     name?: boolean
     description?: boolean
+    baselineExperimentId?: boolean
     version?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -4272,12 +4280,13 @@ export namespace Prisma {
     projectId?: boolean
     name?: boolean
     description?: boolean
+    baselineExperimentId?: boolean
     version?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type DatasetOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "projectId" | "name" | "description" | "version" | "createdAt" | "updatedAt", ExtArgs["result"]["dataset"]>
+  export type DatasetOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "projectId" | "name" | "description" | "baselineExperimentId" | "version" | "createdAt" | "updatedAt", ExtArgs["result"]["dataset"]>
   export type DatasetInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     project?: boolean | ProjectDefaultArgs<ExtArgs>
     experiments?: boolean | Dataset$experimentsArgs<ExtArgs>
@@ -4297,6 +4306,7 @@ export namespace Prisma {
       projectId: string
       name: string
       description: string | null
+      baselineExperimentId: string | null
       version: number
       createdAt: Date
       updatedAt: Date
@@ -4676,6 +4686,7 @@ export namespace Prisma {
     readonly projectId: FieldRef<"Dataset", 'String'>
     readonly name: FieldRef<"Dataset", 'String'>
     readonly description: FieldRef<"Dataset", 'String'>
+    readonly baselineExperimentId: FieldRef<"Dataset", 'String'>
     readonly version: FieldRef<"Dataset", 'Int'>
     readonly createdAt: FieldRef<"Dataset", 'DateTime'>
     readonly updatedAt: FieldRef<"Dataset", 'DateTime'>
@@ -7066,6 +7077,8 @@ export namespace Prisma {
     name: string | null
     model: string | null
     status: string | null
+    snapshot: string | null
+    ciMetadata: string | null
     qualityScore: number | null
     passRate: number | null
     avgLatencyMs: number | null
@@ -7093,6 +7106,8 @@ export namespace Prisma {
     name: string | null
     model: string | null
     status: string | null
+    snapshot: string | null
+    ciMetadata: string | null
     qualityScore: number | null
     passRate: number | null
     avgLatencyMs: number | null
@@ -7120,6 +7135,8 @@ export namespace Prisma {
     name: number
     model: number
     status: number
+    snapshot: number
+    ciMetadata: number
     qualityScore: number
     passRate: number
     avgLatencyMs: number
@@ -7179,6 +7196,8 @@ export namespace Prisma {
     name?: true
     model?: true
     status?: true
+    snapshot?: true
+    ciMetadata?: true
     qualityScore?: true
     passRate?: true
     avgLatencyMs?: true
@@ -7206,6 +7225,8 @@ export namespace Prisma {
     name?: true
     model?: true
     status?: true
+    snapshot?: true
+    ciMetadata?: true
     qualityScore?: true
     passRate?: true
     avgLatencyMs?: true
@@ -7233,6 +7254,8 @@ export namespace Prisma {
     name?: true
     model?: true
     status?: true
+    snapshot?: true
+    ciMetadata?: true
     qualityScore?: true
     passRate?: true
     avgLatencyMs?: true
@@ -7347,6 +7370,8 @@ export namespace Prisma {
     name: string
     model: string
     status: string
+    snapshot: string | null
+    ciMetadata: string | null
     qualityScore: number | null
     passRate: number | null
     avgLatencyMs: number | null
@@ -7393,6 +7418,8 @@ export namespace Prisma {
     name?: boolean
     model?: boolean
     status?: boolean
+    snapshot?: boolean
+    ciMetadata?: boolean
     qualityScore?: boolean
     passRate?: boolean
     avgLatencyMs?: boolean
@@ -7426,6 +7453,8 @@ export namespace Prisma {
     name?: boolean
     model?: boolean
     status?: boolean
+    snapshot?: boolean
+    ciMetadata?: boolean
     qualityScore?: boolean
     passRate?: boolean
     avgLatencyMs?: boolean
@@ -7446,7 +7475,7 @@ export namespace Prisma {
     useCache?: boolean
   }
 
-  export type ExperimentOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "projectId" | "datasetId" | "name" | "model" | "status" | "qualityScore" | "passRate" | "avgLatencyMs" | "totalTokens" | "totalCostUsd" | "cacheHitRate" | "cacheMissRate" | "llmCallsAvoided" | "cachedInputTokens" | "estimatedCostSavedUsd" | "createdAt" | "updatedAt" | "allowedQualityDrop" | "errorMessage" | "failOnRegression" | "regressionDelta" | "regressionPassed" | "useCache", ExtArgs["result"]["experiment"]>
+  export type ExperimentOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "projectId" | "datasetId" | "name" | "model" | "status" | "snapshot" | "ciMetadata" | "qualityScore" | "passRate" | "avgLatencyMs" | "totalTokens" | "totalCostUsd" | "cacheHitRate" | "cacheMissRate" | "llmCallsAvoided" | "cachedInputTokens" | "estimatedCostSavedUsd" | "createdAt" | "updatedAt" | "allowedQualityDrop" | "errorMessage" | "failOnRegression" | "regressionDelta" | "regressionPassed" | "useCache", ExtArgs["result"]["experiment"]>
   export type ExperimentInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     results?: boolean | Experiment$resultsArgs<ExtArgs>
     dataset?: boolean | DatasetDefaultArgs<ExtArgs>
@@ -7468,6 +7497,8 @@ export namespace Prisma {
       name: string
       model: string
       status: string
+      snapshot: string | null
+      ciMetadata: string | null
       qualityScore: number | null
       passRate: number | null
       avgLatencyMs: number | null
@@ -7864,6 +7895,8 @@ export namespace Prisma {
     readonly name: FieldRef<"Experiment", 'String'>
     readonly model: FieldRef<"Experiment", 'String'>
     readonly status: FieldRef<"Experiment", 'String'>
+    readonly snapshot: FieldRef<"Experiment", 'String'>
+    readonly ciMetadata: FieldRef<"Experiment", 'String'>
     readonly qualityScore: FieldRef<"Experiment", 'Float'>
     readonly passRate: FieldRef<"Experiment", 'Float'>
     readonly avgLatencyMs: FieldRef<"Experiment", 'Float'>
@@ -12279,6 +12312,7 @@ export namespace Prisma {
     projectId: 'projectId',
     name: 'name',
     description: 'description',
+    baselineExperimentId: 'baselineExperimentId',
     version: 'version',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
@@ -12320,6 +12354,8 @@ export namespace Prisma {
     name: 'name',
     model: 'model',
     status: 'status',
+    snapshot: 'snapshot',
+    ciMetadata: 'ciMetadata',
     qualityScore: 'qualityScore',
     passRate: 'passRate',
     avgLatencyMs: 'avgLatencyMs',
@@ -12665,6 +12701,7 @@ export namespace Prisma {
     projectId?: StringFilter<"Dataset"> | string
     name?: StringFilter<"Dataset"> | string
     description?: StringNullableFilter<"Dataset"> | string | null
+    baselineExperimentId?: StringNullableFilter<"Dataset"> | string | null
     version?: IntFilter<"Dataset"> | number
     createdAt?: DateTimeFilter<"Dataset"> | Date | string
     updatedAt?: DateTimeFilter<"Dataset"> | Date | string
@@ -12678,6 +12715,7 @@ export namespace Prisma {
     projectId?: SortOrder
     name?: SortOrder
     description?: SortOrderInput | SortOrder
+    baselineExperimentId?: SortOrderInput | SortOrder
     version?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -12694,6 +12732,7 @@ export namespace Prisma {
     projectId?: StringFilter<"Dataset"> | string
     name?: StringFilter<"Dataset"> | string
     description?: StringNullableFilter<"Dataset"> | string | null
+    baselineExperimentId?: StringNullableFilter<"Dataset"> | string | null
     version?: IntFilter<"Dataset"> | number
     createdAt?: DateTimeFilter<"Dataset"> | Date | string
     updatedAt?: DateTimeFilter<"Dataset"> | Date | string
@@ -12707,6 +12746,7 @@ export namespace Prisma {
     projectId?: SortOrder
     name?: SortOrder
     description?: SortOrderInput | SortOrder
+    baselineExperimentId?: SortOrderInput | SortOrder
     version?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -12725,6 +12765,7 @@ export namespace Prisma {
     projectId?: StringWithAggregatesFilter<"Dataset"> | string
     name?: StringWithAggregatesFilter<"Dataset"> | string
     description?: StringNullableWithAggregatesFilter<"Dataset"> | string | null
+    baselineExperimentId?: StringNullableWithAggregatesFilter<"Dataset"> | string | null
     version?: IntWithAggregatesFilter<"Dataset"> | number
     createdAt?: DateTimeWithAggregatesFilter<"Dataset"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Dataset"> | Date | string
@@ -12873,6 +12914,8 @@ export namespace Prisma {
     name?: StringFilter<"Experiment"> | string
     model?: StringFilter<"Experiment"> | string
     status?: StringFilter<"Experiment"> | string
+    snapshot?: StringNullableFilter<"Experiment"> | string | null
+    ciMetadata?: StringNullableFilter<"Experiment"> | string | null
     qualityScore?: FloatNullableFilter<"Experiment"> | number | null
     passRate?: FloatNullableFilter<"Experiment"> | number | null
     avgLatencyMs?: FloatNullableFilter<"Experiment"> | number | null
@@ -12903,6 +12946,8 @@ export namespace Prisma {
     name?: SortOrder
     model?: SortOrder
     status?: SortOrder
+    snapshot?: SortOrderInput | SortOrder
+    ciMetadata?: SortOrderInput | SortOrder
     qualityScore?: SortOrderInput | SortOrder
     passRate?: SortOrderInput | SortOrder
     avgLatencyMs?: SortOrderInput | SortOrder
@@ -12936,6 +12981,8 @@ export namespace Prisma {
     name?: StringFilter<"Experiment"> | string
     model?: StringFilter<"Experiment"> | string
     status?: StringFilter<"Experiment"> | string
+    snapshot?: StringNullableFilter<"Experiment"> | string | null
+    ciMetadata?: StringNullableFilter<"Experiment"> | string | null
     qualityScore?: FloatNullableFilter<"Experiment"> | number | null
     passRate?: FloatNullableFilter<"Experiment"> | number | null
     avgLatencyMs?: FloatNullableFilter<"Experiment"> | number | null
@@ -12966,6 +13013,8 @@ export namespace Prisma {
     name?: SortOrder
     model?: SortOrder
     status?: SortOrder
+    snapshot?: SortOrderInput | SortOrder
+    ciMetadata?: SortOrderInput | SortOrder
     qualityScore?: SortOrderInput | SortOrder
     passRate?: SortOrderInput | SortOrder
     avgLatencyMs?: SortOrderInput | SortOrder
@@ -13001,6 +13050,8 @@ export namespace Prisma {
     name?: StringWithAggregatesFilter<"Experiment"> | string
     model?: StringWithAggregatesFilter<"Experiment"> | string
     status?: StringWithAggregatesFilter<"Experiment"> | string
+    snapshot?: StringNullableWithAggregatesFilter<"Experiment"> | string | null
+    ciMetadata?: StringNullableWithAggregatesFilter<"Experiment"> | string | null
     qualityScore?: FloatNullableWithAggregatesFilter<"Experiment"> | number | null
     passRate?: FloatNullableWithAggregatesFilter<"Experiment"> | number | null
     avgLatencyMs?: FloatNullableWithAggregatesFilter<"Experiment"> | number | null
@@ -13560,6 +13611,7 @@ export namespace Prisma {
     id?: string
     name: string
     description?: string | null
+    baselineExperimentId?: string | null
     version?: number
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -13573,6 +13625,7 @@ export namespace Prisma {
     projectId: string
     name: string
     description?: string | null
+    baselineExperimentId?: string | null
     version?: number
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -13584,6 +13637,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -13597,6 +13651,7 @@ export namespace Prisma {
     projectId?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -13609,6 +13664,7 @@ export namespace Prisma {
     projectId: string
     name: string
     description?: string | null
+    baselineExperimentId?: string | null
     version?: number
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -13618,6 +13674,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -13628,6 +13685,7 @@ export namespace Prisma {
     projectId?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -13780,6 +13838,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -13810,6 +13870,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -13836,6 +13898,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -13866,6 +13930,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -13894,6 +13960,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -13919,6 +13987,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -13946,6 +14016,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -14704,6 +14776,7 @@ export namespace Prisma {
     projectId?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    baselineExperimentId?: SortOrder
     version?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -14718,6 +14791,7 @@ export namespace Prisma {
     projectId?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    baselineExperimentId?: SortOrder
     version?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -14728,6 +14802,7 @@ export namespace Prisma {
     projectId?: SortOrder
     name?: SortOrder
     description?: SortOrder
+    baselineExperimentId?: SortOrder
     version?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -14819,6 +14894,8 @@ export namespace Prisma {
     name?: SortOrder
     model?: SortOrder
     status?: SortOrder
+    snapshot?: SortOrder
+    ciMetadata?: SortOrder
     qualityScore?: SortOrder
     passRate?: SortOrder
     avgLatencyMs?: SortOrder
@@ -14861,6 +14938,8 @@ export namespace Prisma {
     name?: SortOrder
     model?: SortOrder
     status?: SortOrder
+    snapshot?: SortOrder
+    ciMetadata?: SortOrder
     qualityScore?: SortOrder
     passRate?: SortOrder
     avgLatencyMs?: SortOrder
@@ -14888,6 +14967,8 @@ export namespace Prisma {
     name?: SortOrder
     model?: SortOrder
     status?: SortOrder
+    snapshot?: SortOrder
+    ciMetadata?: SortOrder
     qualityScore?: SortOrder
     passRate?: SortOrder
     avgLatencyMs?: SortOrder
@@ -16128,6 +16209,7 @@ export namespace Prisma {
     id?: string
     name: string
     description?: string | null
+    baselineExperimentId?: string | null
     version?: number
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -16139,6 +16221,7 @@ export namespace Prisma {
     id?: string
     name: string
     description?: string | null
+    baselineExperimentId?: string | null
     version?: number
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -16187,6 +16270,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -16215,6 +16300,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -16365,6 +16452,7 @@ export namespace Prisma {
     projectId?: StringFilter<"Dataset"> | string
     name?: StringFilter<"Dataset"> | string
     description?: StringNullableFilter<"Dataset"> | string | null
+    baselineExperimentId?: StringNullableFilter<"Dataset"> | string | null
     version?: IntFilter<"Dataset"> | number
     createdAt?: DateTimeFilter<"Dataset"> | Date | string
     updatedAt?: DateTimeFilter<"Dataset"> | Date | string
@@ -16425,6 +16513,8 @@ export namespace Prisma {
     name?: StringFilter<"Experiment"> | string
     model?: StringFilter<"Experiment"> | string
     status?: StringFilter<"Experiment"> | string
+    snapshot?: StringNullableFilter<"Experiment"> | string | null
+    ciMetadata?: StringNullableFilter<"Experiment"> | string | null
     qualityScore?: FloatNullableFilter<"Experiment"> | number | null
     passRate?: FloatNullableFilter<"Experiment"> | number | null
     avgLatencyMs?: FloatNullableFilter<"Experiment"> | number | null
@@ -16590,6 +16680,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -16618,6 +16710,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -16836,6 +16930,7 @@ export namespace Prisma {
     id?: string
     name: string
     description?: string | null
+    baselineExperimentId?: string | null
     version?: number
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -16848,6 +16943,7 @@ export namespace Prisma {
     projectId: string
     name: string
     description?: string | null
+    baselineExperimentId?: string | null
     version?: number
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -16914,6 +17010,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -16926,6 +17023,7 @@ export namespace Prisma {
     projectId?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -17101,6 +17199,7 @@ export namespace Prisma {
     id?: string
     name: string
     description?: string | null
+    baselineExperimentId?: string | null
     version?: number
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -17113,6 +17212,7 @@ export namespace Prisma {
     projectId: string
     name: string
     description?: string | null
+    baselineExperimentId?: string | null
     version?: number
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -17210,6 +17310,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -17222,6 +17323,7 @@ export namespace Prisma {
     projectId?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -17294,6 +17396,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -17323,6 +17427,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -17389,6 +17495,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -17418,6 +17526,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -17909,6 +18019,7 @@ export namespace Prisma {
     id?: string
     name: string
     description?: string | null
+    baselineExperimentId?: string | null
     version?: number
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -17929,6 +18040,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -17962,6 +18075,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -17973,6 +18087,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -17984,6 +18099,7 @@ export namespace Prisma {
     id?: StringFieldUpdateOperationsInput | string
     name?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
+    baselineExperimentId?: NullableStringFieldUpdateOperationsInput | string | null
     version?: IntFieldUpdateOperationsInput | number
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -18021,6 +18137,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -18049,6 +18167,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -18076,6 +18196,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -18129,6 +18251,8 @@ export namespace Prisma {
     name: string
     model: string
     status?: string
+    snapshot?: string | null
+    ciMetadata?: string | null
     qualityScore?: number | null
     passRate?: number | null
     avgLatencyMs?: number | null
@@ -18163,6 +18287,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -18191,6 +18317,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
@@ -18218,6 +18346,8 @@ export namespace Prisma {
     name?: StringFieldUpdateOperationsInput | string
     model?: StringFieldUpdateOperationsInput | string
     status?: StringFieldUpdateOperationsInput | string
+    snapshot?: NullableStringFieldUpdateOperationsInput | string | null
+    ciMetadata?: NullableStringFieldUpdateOperationsInput | string | null
     qualityScore?: NullableFloatFieldUpdateOperationsInput | number | null
     passRate?: NullableFloatFieldUpdateOperationsInput | number | null
     avgLatencyMs?: NullableFloatFieldUpdateOperationsInput | number | null
