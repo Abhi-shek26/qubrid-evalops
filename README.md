@@ -1,3 +1,5 @@
+> [Try the guest demo](http://localhost:3000/demo) with the local web app running. Compare a baseline, a regression and a fix using sample responses. No login or model credits required.
+
 > Local deployment, health checks and security settings are documented in [Operations](docs/OPERATIONS.md).
 
 > Local review version: see [implementation plan and demo](docs/LOCAL-REVIEW.md) for the updated setup, baseline rules and CI requirements.

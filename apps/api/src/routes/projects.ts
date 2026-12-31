@@ -174,7 +174,7 @@ router.get("/", async (req: AuthRequest, res) => {
     where: { userId: req.userId! },
     include:{
       _count:{select:{datasets:true,evaluators:true,experiments:true}},
-      experiments:{take:10,orderBy:{createdAt:"desc"},select:{
+      experiments:{take:1,orderBy:{createdAt:"desc"},select:{
         id:true,status:true,name:true,createdAt:true,qualityScore:true,regressionDelta:true
       }}
     },
@@ -843,6 +843,7 @@ router.get(
         >();
 
       for (const experiment of experiments) {
+        if(experiment.qualityScore==null) continue;
         const model =
           experiment.model;
 
@@ -1006,12 +1007,7 @@ router.get(
           0
         );
 
-      const latest =
-        experiments.length
-          ? experiments[
-              experiments.length - 1
-            ]
-          : null;
+      const latest = [...experiments].reverse().find(e=>e.qualityScore!=null);
 
       let baselineQuality:
         | number

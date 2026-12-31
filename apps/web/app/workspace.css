@@ -107,3 +107,5 @@ meter::-webkit-meter-optimum-value{background:var(--mint)}
  .grid{grid-template-columns:minmax(0,1fr)}
  .btn-sm{font-size:12px;padding:7px}
 }
+
+@media(max-width:460px){.nav-inner{justify-content:center;gap:8px}.nav-links{width:100%;justify-content:center}}

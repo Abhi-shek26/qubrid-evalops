@@ -8,6 +8,12 @@ Run npm.cmd run dev:review in the review checkout. It uses local SQL Server and 
 - http://localhost:5000/api/v1/health checks API liveness.
 - http://localhost:5000/api/v1/ready checks SQL schema access, Redis and a worker heartbeat. A missing dependency returns HTTP 503. The worker renews its Redis key every ten seconds with a 30-second lifetime. This reports fleet availability, not the health of every replica.
 
+## Guest walkthrough
+
+Open http://localhost:3000/demo or start just the frontend with `npm.cmd run dev -w @qubrid-evalops/web -- --webpack --hostname 127.0.0.1 --port 3200` and visit http://127.0.0.1:3200/demo. The Docker URL is http://localhost:3100/demo.
+
+Compare the sample policy regression with the corrected prompt. At the default tolerance the score drops from 100% to 50% and the check fails. Raising the tolerance to 50 percentage points allows that drop. This read-only simulation uses no account, database, provider or GitHub workflow. Reload to reset it.
+
 ## Isolated Docker review
 
 This stack is separate from docker-compose.yml and the local Windows database. It uses SQL Server Developer for development and testing only. Review the SQL Server license before starting. The Compose file sets ACCEPT_EULA=Y. Use Docker Desktop with Linux containers and sufficient memory for SQL Server and the Next.js build.
@@ -16,10 +22,12 @@ From the checkout root:
 
 ```powershell
 npm.cmd run compose:prepare
-docker compose -f compose.review.yml config --quiet
+npm.cmd run compose:check
 docker compose -f compose.review.yml up --build -d
 docker compose -f compose.review.yml ps -a
 Invoke-RestMethod http://localhost:5100/api/v1/ready
+# Once the services are healthy
+npm.cmd run compose:check -- --live
 ```
 
 The dashboard is at http://localhost:3100. Register a fresh test account. No data from Azure or the local Windows database is imported. The API and web ports bind to loopback. SQL Server and Redis have no published ports. The setup job should exit successfully before the worker starts.

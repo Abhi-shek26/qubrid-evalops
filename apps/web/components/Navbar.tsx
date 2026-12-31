@@ -29,7 +29,7 @@ export default function Navbar() {
     { href: "/dashboard", label: "Dashboard" },
 
   ];
-  const links = loggedIn ? privateLinks : publicLinks;
+  const links = [...(loggedIn ? privateLinks : publicLinks), {href:"/demo",label:"Demo"}];
 
   return (
     <header className="nav">
