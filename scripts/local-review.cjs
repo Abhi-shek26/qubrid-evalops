@@ -69,8 +69,13 @@ async function main() {
   Object.assign(env,{EVALOPS_TARGETS:process.env.EVALOPS_TARGETS || config.EVALOPS_TARGETS || "{}",NODE_ENV:"development",PORT:"5000",CLIENT_URL:"http://localhost:3000",
     JWT_SECRET:randomBytes(32).toString("hex"),QUBRID_API_KEY:config.QUBRID_API_KEY||"offline-review",
     QUBRID_BASE_URL:config.QUBRID_BASE_URL||"https://platform.qubrid.com/v1"});
+  const apiEnv={...env};
+  for(const name of ["EVALOPS_GITHUB_PROJECTS","EVALOPS_GITHUB_APP_ID","EVALOPS_GITHUB_PRIVATE_KEY","GITHUB_WEBHOOK_SECRET"]) {
+    apiEnv[name]=process.env[name] || config[name] || "";
+    delete env[name];
+  }
   const commands=[
-    {name:"api",command:"npm.cmd run dev -w @qubrid-evalops/api",env},
+    {name:"api",command:"npm.cmd run dev -w @qubrid-evalops/api",env:apiEnv},
     {name:"worker",command:"npm.cmd run dev -w @qubrid-evalops/worker",env}
   ];
   if (!await webRunning()) commands.push({name:"web",command:"npm.cmd run dev -w @qubrid-evalops/web -- --webpack --port 3000"});

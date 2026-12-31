@@ -17,6 +17,7 @@ export const submission = z.object({
 });
 export const metadata = z.object({
   repository:z.string().regex(/^[\w.-]+\/[\w.-]+$/).optional(),
+  attempt:z.string().regex(/^\d+$/).optional(),
   runId:z.string().regex(/^\d+$/).optional(),
   commitSha:z.string().regex(/^[a-f0-9]{40}$/i).optional(),
   pullRequestNumber:z.number().int().positive().optional()

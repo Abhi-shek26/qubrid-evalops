@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import GithubRuns from "../../../../components/GithubRuns";
 import ProjectNav from "../../../../components/ProjectNav";
 import { apiFetch } from "../../../../lib-api";
 import { useRequireAuth } from "../../../../lib/useRequireAuth";
@@ -93,6 +94,7 @@ export default function Integration() {
       <button disabled={busy||!datasetId||!url}>Run API evaluation</button>
       {notice && <p role="alert">{notice}</p>}
     </form>
+    {user && <GithubRuns id={id} evaluations={runs}/>}
     <section className="card">
       <h2>GitHub evaluations</h2>
       <p>Updated every 15 seconds. Open GitHub for the full workflow result.</p>

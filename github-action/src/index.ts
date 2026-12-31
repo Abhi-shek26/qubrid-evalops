@@ -46,6 +46,7 @@ async function main() {
       datasetId,
       repository: process.env.GITHUB_REPOSITORY,
       runId: process.env.GITHUB_RUN_ID,
+      attempt: process.env.GITHUB_RUN_ATTEMPT,
       outputs,
       commitSha: github.context.payload.pull_request?.head?.sha ?? github.context.sha,
       pullRequestNumber:
@@ -90,6 +91,14 @@ async function main() {
         experiment.status
       )
     ) {
+      if (process.env.GITHUB_STEP_SUMMARY) {
+        const metric = (n:unknown) => typeof n === "number" ? n.toFixed(2) : "N/A";
+        await core.summary.addHeading("EvalOps evaluation")
+          .addTable([["Result","Quality (%)","Change (pp)"],[
+            experiment.errorMessage ? "Execution error" : experiment.status === "FAILED" ? "Regression" : "Passed",
+            metric(experiment.qualityScore), metric(experiment.regressionDelta)
+          ]]).write();
+      }
       if (experiment.status === "FAILED") {
         if (experiment.errorMessage || experiment.regressionDelta == null) {
           throw new Error("Evaluation execution failed. See the experiment details.");

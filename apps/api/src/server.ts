@@ -1,3 +1,4 @@
+import githubRoutes from "./routes/github";
 import express from "express";
 import cors from "cors";
 import { config } from "./lib/config";
@@ -7,6 +8,7 @@ import ciRoutes from "./routes/ci";
 
 const app = express();
 app.use(cors({ origin: config.clientUrl, credentials: true }));
+app.use("/api/v1/github",githubRoutes);
 app.use(express.json({ limit: "2mb" }));
 
 app.get("/api/v1/health", (_req, res) => res.json({ success: true, service: "qubrid-evalops-api", time: new Date().toISOString() }));
