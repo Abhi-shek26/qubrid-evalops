@@ -1,3 +1,4 @@
+import { allowedTargets, targetSchema } from "@qubrid-evalops/shared/dist/target";
 import { Router } from "express";
 import crypto from "crypto";
 import { prisma } from "../lib/prisma";
@@ -84,8 +85,9 @@ router.get(
           id: experimentId,
           projectId: project.id,
         },
-        include: req.ciProjectId ? undefined : {
+        include: {
           results: {
+            take: req.ciProjectId ? 0 : undefined,
             orderBy: {
               createdAt: "asc",
             },
@@ -103,12 +105,21 @@ router.get(
       });
     }
 
+    const snapshot = !req.ciProjectId && experiment.snapshot ? JSON.parse(experiment.snapshot) : null;
+    const baseline = snapshot?.baseline && experiment.regressionDelta != null
+      ? await prisma.evaluationResult.findMany({
+          where:{experimentId:snapshot.baseline.id,experiment:{projectId}},
+          select:{testCaseId:true,actualOutput:true}
+        }) : [];
+    const previous = new Map(baseline.map(r=>[r.testCaseId,r.actualOutput]));
+
     return res.json({
       success: true,
       data: req.ciProjectId ? {
         id:experiment.id,status:experiment.status,qualityScore:experiment.qualityScore,
         regressionDelta:experiment.regressionDelta,errorMessage:experiment.errorMessage ? "Execution failed" : null
-      } : { ...experiment, snapshot: undefined,
+      } : { ...experiment, snapshot: undefined, target:snapshot?.target,
+        results:experiment.results?.map(row=>({...row,baselineOutput:previous.get(row.testCaseId)})),
         regressionPassed:experiment.regressionDelta == null ? null : experiment.regressionPassed },
     });
   }
@@ -180,7 +191,7 @@ router.get("/:id", async (req: AuthRequest, res) => {
 
   res.json({
     success: true,
-    data: project
+    data: {...project,targets:allowedTargets(project.id)}
   });
 });
 
@@ -433,7 +444,7 @@ router.patch("/:id/settings", async (req:AuthRequest,res)=>{
 
 router.post("/:id/evaluations", async (req:AuthRequest,res)=>{
   const projectId = String(req.params.id);
-  const parsed = runEvaluationSchema.merge(submission).safeParse(req.body);
+  const parsed = runEvaluationSchema.merge(submission).extend({target:targetSchema.optional()}).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({message:"Invalid evaluation inputs"});
   const project = await prisma.project.findFirst({where:{id:projectId,userId:req.userId!}});
   if (!project) return res.status(404).json({message:"Project not found"});

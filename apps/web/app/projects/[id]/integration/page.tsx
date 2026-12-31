@@ -19,6 +19,10 @@ export default function Integration() {
   const [settings, setSettings] = useState<Settings>();
   const [datasets, setDatasets] = useState<Dataset[]>([]);
   const [datasetId, select] = useState("");
+  const [targets, setTargets] = useState<string[]>([]);
+  const [url, setUrl] = useState("");
+  const [inputField, setInputField] = useState("message");
+  const [outputPath, setOutputPath] = useState("data.answer");
   const [rows, setRows] = useState("");
   const [runs, setRuns] = useState<Run[]>([]);
   const [notice, setNotice] = useState("");
@@ -28,10 +32,18 @@ export default function Integration() {
   useEffect(()=>{
     if (!user) return;
     let active = true;
-    apiFetch<Settings & {datasets:Dataset[]}>(base,{auth:true}).then(p=>{
+    apiFetch<Settings & {datasets:Dataset[];targets:string[]}>(base,{auth:true}).then(p=>{
       if (!active) return;
       setSettings({model:p.model, systemPrompt:p.systemPrompt ?? "", allowedQualityDrop:p.allowedQualityDrop});
       setDatasets(p.datasets);
+      setTargets(p.targets ?? []);
+      setUrl(p.targets?.[0] ?? "");
+      try {
+        const saved = JSON.parse(localStorage.getItem("evalops-target-"+id) ?? "null");
+        if (saved && p.targets.includes(saved.url)) {
+          setUrl(saved.url); setInputField(saved.inputField); setOutputPath(saved.outputPath);
+        }
+      } catch { /* Ignore unavailable local preferences. */ }
       select(p.datasets[0]?.id ?? "");
     }).catch(e=>setNotice(e.message));
     const refresh = () => apiFetch<Run[]>(base+"/experiments",{auth:true})
@@ -53,6 +65,34 @@ export default function Integration() {
     <ProjectNav projectId={id} active="integration"/>
     <h1>Settings & CI</h1>
     {notice && <p role="status">{notice}</p>}
+    <form className="card" onSubmit={event=>{
+      event.preventDefault();
+      change(async()=>{
+        const target = {url,inputField,outputPath};
+        const run = await apiFetch<{id:string}>(base+"/evaluations",{
+          auth:true,method:"POST",body:JSON.stringify({datasetId,target,useCache:false,name:"API · "+new URL(url).pathname.slice(0,90)})
+        });
+        try {localStorage.setItem("evalops-target-"+id,JSON.stringify(target));} catch {}
+        router.push("/projects/"+id+"/experiments/"+run.id);
+      });
+    }}>
+      <h2>Test an application API</h2>
+      <p>Send each dataset input to an approved endpoint and score the returned answer.</p>
+      <label>Dataset<select required value={datasetId} onChange={e=>select(e.target.value)}>
+        {datasets.map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}
+      </select></label>
+      <label>POST endpoint<select required value={url} onChange={e=>setUrl(e.target.value)}>
+        {targets.map(t=><option key={t} value={t}>{t}</option>)}
+      </select></label>
+      {!targets.length && <p>Enable a destination in EVALOPS_TARGETS for this project and restart the services.</p>}
+      <div className="grid">
+        <label>Request field<input required value={inputField} onChange={e=>setInputField(e.target.value)}/></label>
+        <label>Response path<input required value={outputPath} onChange={e=>setOutputPath(e.target.value)}/></label>
+      </div>
+      <p><small>Example payload </small><code>{JSON.stringify({[inputField]:"Return period?"})}</code></p>
+      <button disabled={busy||!datasetId||!url}>Run API evaluation</button>
+      {notice && <p role="alert">{notice}</p>}
+    </form>
     <section className="card">
       <h2>GitHub evaluations</h2>
       <p>Updated every 15 seconds. Open GitHub for the full workflow result.</p>

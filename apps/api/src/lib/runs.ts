@@ -1,3 +1,4 @@
+import { Target, verifyTarget } from "@qubrid-evalops/shared/dist/target";
 import { z } from "zod";
 import { Queue } from "bullmq";
 import { prisma } from "./prisma";
@@ -23,7 +24,7 @@ export const metadata = z.object({
 const queue = new Queue("evaluation",{connection:redis});
 
 export async function startRun(projectId:string, args:z.infer<typeof submission> & {
-  name:string, useCache:boolean, ci?:z.infer<typeof metadata>
+  name:string, useCache:boolean, target?:Target, ci?:z.infer<typeof metadata>
 }) {
   const dataset = await prisma.dataset.findFirst({
     where:{id:args.datasetId, projectId},
@@ -39,19 +40,21 @@ export async function startRun(projectId:string, args:z.infer<typeof submission>
   if (!testCases.length || !evaluators.length) throw new Error("Add test cases and evaluators before running.");
   if (evaluators.some(e=>["SEMANTIC","JSON_SCHEMA"].includes(e.type)))
     throw new Error("Unsupported evaluator selected.");
+  const target = args.target && verifyTarget(projectId,args.target);
+  if (target && args.outputs) throw new Error("Choose application API or uploaded answers.");
   const outputs = args.outputs ? matchOutputs(testCases,args.outputs) : undefined;
-  const suite = {testCases,evaluators,mode:outputs?"application":"model"};
+  const suite = {testCases,evaluators,mode:outputs || target?"application":"model"};
   const candidate = dataset.baselineExperimentId ? await prisma.experiment.findFirst({
     where:{projectId,datasetId:dataset.id,id:dataset.baselineExperimentId,status:"COMPLETED"}
   }) : null;
   const baseline = compatibleBaseline(candidate,suite);
   if (args.ci && !baseline) throw new Error("Set a completed baseline for this dataset, evaluator set and execution mode first.");
-  const snapshot = JSON.stringify({suite,outputs,baseline,config:{systemPrompt,temperature,topP,
+  const snapshot = JSON.stringify({suite,outputs,target,baseline,config:{systemPrompt,temperature,topP,
     maxTokens,inputCostPerMillion,cachedInputCostPerMillion,outputCostPerMillion}});
   const run = await prisma.experiment.create({data:{
-    projectId,datasetId:dataset.id,name:args.name,model:outputs?"Client application":project.model,
+    projectId,datasetId:dataset.id,name:args.name,model:target?"Application API":outputs?"Client application":project.model,
     snapshot,ciMetadata:args.ci?JSON.stringify(args.ci):null,
-    useCache:!outputs && !args.ci && args.useCache,
+    useCache:!target && !outputs && !args.ci && args.useCache,
     failOnRegression:true,allowedQualityDrop:project.allowedQualityDrop
   }});
   try {

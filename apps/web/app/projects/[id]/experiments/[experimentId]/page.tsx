@@ -20,6 +20,8 @@ type TestResult = {
   id: string;
   testCaseId: string;
   actualOutput: string;
+  baselineOutput?: string;
+  testCase?: {input:string; expectedOutput?:string|null};
   score: number;
   passed: boolean;
 
@@ -42,6 +44,7 @@ type TestResult = {
 };
 
 type Experiment = {
+  target?: {url:string;inputField:string;outputPath:string};
   id: string;
   name: string;
   model: string;
@@ -544,6 +547,9 @@ export default function ExperimentDetail() {
             <h1>
               {experiment.name}
             </h1>
+            {experiment.target && <p style={{overflowWrap:"anywhere"}}>
+              POST {experiment.target.url} · {experiment.target.inputField} → {experiment.target.outputPath}
+            </p>}
 
             <p
               style={{
@@ -1340,6 +1346,15 @@ export default function ExperimentDetail() {
                           </div>
                         </div>
 
+                        {result.testCase && <div style={{marginTop:20,overflowWrap:"anywhere"}}>
+                          <small>Input</small>
+                          <p>{result.testCase.input}</p>
+                          {result.testCase.expectedOutput && <p>Expected · {result.testCase.expectedOutput}</p>}
+                        </div>}
+                        {result.baselineOutput !== undefined && <div style={{overflowWrap:"anywhere"}}>
+                          <small>Baseline answer · {result.baselineOutput===result.actualOutput ? "Unchanged" : "Changed"}</small>
+                          <p style={{whiteSpace:"pre-wrap"}}>{result.baselineOutput}</p>
+                        </div>}
                         {/* ACTUAL OUTPUT */}
 
                         <div

@@ -36,6 +36,20 @@ After starting the web, API and worker services, create a project and add a data
 4. Each dataset has one active baseline. Use separate datasets to keep simultaneous application and model baselines. Existing project-wide baselines remain stored for rollback. Create new baselines because old runs have no frozen settings. Changed cases, evaluators or execution mode require a new reference. CI rejects missing references. A first manual run can establish one.
 5. Input matching requires unique exact strings. The submission must fit the API's 2 MB body limit. Only evaluator costs and timings are measured for imported answers. Snapshots contain submitted answers, test cases, evaluation rules and prompt settings. Use non-sensitive fixtures for this demo.
 
+## Direct application API tests
+
+Build the shared workspace before starting the API and worker. Start the standalone sample in a second terminal with `npm.cmd run demo:chatbot`. With the review launcher running, open Settings & CI, pick the two-case dataset above, and keep the request field `message` and response path `data.answer`. Run /chat and /changed in turn. The first matches the approved answers and the second changes the return window. Inspect each result to see the input, expected response, baseline answer and new output. A direct API run can share a baseline with uploaded application answers on the same suite.
+
+The worker sends one JSON POST per case. It sends only the configured input field and never forwards project credentials. A failed request, redirect, timeout over 10 seconds, response over 256 KiB or missing string stops the run as an execution error. Recorded latency includes the API request. The platform cannot infer the client application's internal token usage or charges. Only evaluator costs are available.
+
+To register your own trusted endpoint, add the following to the review root .env with the real project ID and exact URL, then restart the launcher.
+
+```dotenv
+EVALOPS_TARGETS='{"PROJECT_ID":["https://your-service.example/chat"]}'
+```
+
+Use an operator-controlled HTTPS endpoint without embedded credentials or query strings. Loopback HTTP on 127.0.0.1 is available only in development. When launching services separately, supply the same variable to both. The dashboard remembers the chosen mapping in this browser. Authentication headers, streaming responses and arbitrary nested request bodies are outside this version. CI continues to score the outputs produced by the PR job.
+
 ## GitHub setup after review
 
 The existing workflow runs model evaluation using the trusted base revision of the action. Set EVALOPS_DATASET_ID as a repository variable and EVALOPS_API_URL, EVALOPS_PROJECT_ID and EVALOPS_CI_TOKEN as secrets. Use a reachable API and a baseline in model mode. The new action must be present on the base branch before using the new inputs.

@@ -1,3 +1,4 @@
+import { askApplication } from "./application";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -409,8 +410,11 @@ async function run(job: Job) {
        * -----------------------------------------------------
        */
 
-      const response = snapshot?.outputs ? {
-        text: String(snapshot.outputs[results.length]), latencyMs:null,
+      const direct = snapshot?.target
+        ? await askApplication(experiment.projectId,snapshot.target,testCase.input)
+        : snapshot?.outputs ? {text:String(snapshot.outputs[results.length]),latencyMs:null} : null;
+      const response = direct ? {
+        ...direct,
         promptTokens:null, completionTokens:null, totalTokens:null,
         costUsd:null, uncachedCostUsd:null, cacheHit:false, cachedInputTokens:0
       } : await infer({
