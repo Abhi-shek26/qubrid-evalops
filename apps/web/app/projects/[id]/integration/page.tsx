@@ -28,6 +28,7 @@ export default function Integration() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [panel,setPanel]=useState("Application");
   const [token, setToken] = useState("");
 
   useEffect(()=>{
@@ -65,8 +66,13 @@ export default function Integration() {
   return <main>
     <ProjectNav projectId={id} active="integration"/>
     <h1>Settings & CI</h1>
+    <div className="switcher integration-tools">
+      {["Application","GitHub","Model settings"].map(name=><button key={name} aria-pressed={panel===name} onClick={()=>{
+        setPanel(name);setNotice("");setToken("");
+      }}>{name}</button>)}
+    </div>
     {notice && <p role="status">{notice}</p>}
-    <form className="card" onSubmit={event=>{
+    {panel==="Application" && <form className="card" onSubmit={event=>{
       event.preventDefault();
       change(async()=>{
         const target = {url,inputField,outputPath};
@@ -92,8 +98,8 @@ export default function Integration() {
       </div>
       <p><small>Example payload </small><code>{JSON.stringify({[inputField]:"Return period?"})}</code></p>
       <button disabled={busy||!datasetId||!url}>Run API evaluation</button>
-      {notice && <p role="alert">{notice}</p>}
-    </form>
+    </form>}
+    {panel==="GitHub" && <>
     {user && <GithubRuns id={id} evaluations={runs}/>}
     <section className="card">
       <h2>GitHub evaluations</h2>
@@ -113,7 +119,8 @@ export default function Integration() {
         </div>;
       })}
     </section>
-    {settings && <form className="card" onSubmit={e=>{
+    </>}
+    {panel==="Model settings" && settings && <form className="card" onSubmit={e=>{
       e.preventDefault();
       change(async()=>{
         await apiFetch(base+"/settings",{auth:true,method:"PATCH",body:JSON.stringify(settings)});
@@ -128,7 +135,7 @@ export default function Integration() {
       <label>System prompt<textarea rows={4} maxLength={1000} value={settings.systemPrompt} onChange={e=>setSettings({...settings,systemPrompt:e.target.value})}/></label>
       <button disabled={busy}>Save settings</button>
     </form>}
-    <section className="card">
+    {panel==="Application" && <section className="card">
       <h2>Test application responses</h2>
       <p>Paste one input and output per test case. The worker scores these answers directly. Usage and latency cover judging only.</p>
       <label>Dataset<select value={datasetId} onChange={e=>select(e.target.value)}>
@@ -141,9 +148,17 @@ export default function Integration() {
         const run=await apiFetch<{id:string}>(base+"/evaluations",{auth:true,method:"POST",body:JSON.stringify({datasetId,outputs,name:"Application responses",useCache:false})});
         router.push("/projects/"+id+"/experiments/"+run.id);
       })}>Evaluate responses</button>
-    </section>
-    <section className="card">
-      <h2>Connect a workflow</h2>
+    </section>}
+    {panel==="GitHub" && <section className="card">
+      <h2>Connect a repository</h2>
+      <ol className="setup">
+        <li>Choose the dataset and approve a baseline in Experiments.</li>
+        <li>Give the project ID to your server administrator to link the GitHub App.</li>
+        <li>Save the token as a protected GitHub environment secret. Download the workflow above.</li>
+      </ol>
+      <label>CI dataset<select value={datasetId} onChange={e=>select(e.target.value)}>
+        {datasets.map(d=><option key={d.id} value={d.id}>{d.name} · v{d.version}</option>)}
+      </select></label>
       <p>Set a successful experiment as baseline in Experiments. Use these values in your repository.</p>
       <p>Project ID <code>{id}</code></p><p>Dataset ID <code>{datasetId || "Select a dataset above"}</code></p>
       <button disabled={busy} onClick={()=>{
@@ -161,6 +176,6 @@ export default function Integration() {
         });
       }}>Revoke token</button>
       {token && <label>Copy once into EVALOPS_CI_TOKEN<input readOnly value={token} onFocus={e=>e.target.select()}/><button onClick={()=>setToken("")}>Hide</button></label>}
-    </section>
+    </section>}
   </main>;
 }

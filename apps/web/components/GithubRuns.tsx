@@ -84,7 +84,7 @@ export default function GithubRuns({id,evaluations}:{id:string;evaluations:Evalu
       })}
     </>}
     <details style={{marginTop:16}}>
-      <summary>Set up a client repository</summary>
+      <summary>Download workflow template</summary>
       <p>Use the published action’s reviewed commit SHA. Save the workflow under .github/workflows/evalops.yml and adapt the response job to run your application.</p>
       <label>Action commit SHA<input value={sha} placeholder="40 hexadecimal characters" onChange={e=>setSha(e.target.value.trim())}/></label>
       <button disabled={!/^[a-f0-9]{40}$/i.test(sha)} onClick={()=>{

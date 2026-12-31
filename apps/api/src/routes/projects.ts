@@ -172,6 +172,12 @@ router.get("/:id/experiments/:experimentId/progress",async(req:AuthRequest,res)=
 router.get("/", async (req: AuthRequest, res) => {
   const projects = await prisma.project.findMany({
     where: { userId: req.userId! },
+    include:{
+      _count:{select:{datasets:true,evaluators:true,experiments:true}},
+      experiments:{take:10,orderBy:{createdAt:"desc"},select:{
+        id:true,status:true,name:true,createdAt:true,qualityScore:true,regressionDelta:true
+      }}
+    },
     orderBy: { createdAt: "desc" }
   });
 
@@ -961,7 +967,7 @@ router.get(
         );
 
       const qualityValues =
-        completed
+        experiments
           .map(
             (experiment) =>
               experiment.qualityScore
@@ -973,7 +979,7 @@ router.get(
           );
 
       const latencyValues =
-        completed
+        experiments
           .map(
             (experiment) =>
               experiment.avgLatencyMs

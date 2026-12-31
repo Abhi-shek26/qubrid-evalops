@@ -26,13 +26,13 @@ export default function ProjectNav({ projectId, active }: Props) {
   return (
     <div>
       <Link href="/dashboard" className="back-link">← All projects</Link>
-      <div className="project-nav">
+      <nav className="project-nav" aria-label="Project">
         {tabs.map((t) => (
-          <Link key={t.key} href={t.href} className={`tab${active === t.key ? " active" : ""}`}>
+          <Link key={t.key} aria-current={active===t.key?"page":undefined} href={t.href} className={`tab${active === t.key ? " active" : ""}`}>
             {t.label}
           </Link>
         ))}
-      </div>
+      </nav>
     </div>
   );
 }
