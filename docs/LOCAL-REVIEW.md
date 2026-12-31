@@ -8,6 +8,12 @@ This branch starts from 9a522b7. No database, remote workflow, token or deployme
 2. Run `npm run test:review` from the repository root. The tests use an in-memory database and queue substitute, the real rule evaluator, a local HTTP server and the bundled GitHub Action. They do not exercise live GitHub, Redis, SQL Server or Qubrid.
 3. Run `node examples/support/run.cjs` in a scratch checkout to produce responses.json in the working directory. The example calls a deterministic customer support function. Change the function to return 60 days to demonstrate a regression. The test suite already simulates this change.
 
+## Windows launcher
+
+Start the review Redis container first. Run `npm.cmd run dev:review` for Windows authentication or `npm.cmd run dev:review -- YOUR_SQL_USER` for a SQL login. Enter the password only at the hidden prompt. The launcher requires SQL Server on 127.0.0.1 port 1433 and a login that can access master and initialize qubrid_evalops_review. It creates that local database if missing and pushes the Prisma schema only into an empty database. An existing incompatible schema needs separate review. Append `--check-only` after the npm argument separator to stop after setup and verification.
+
+The launcher overrides the Azure URL for its child processes without editing .env. Use this command each time, as the ordinary dev command still uses the original configuration. It uses Redis database 1, a new session secret on every start and any configured Qubrid key for model evaluations. Use rule-only uploaded responses to avoid provider charges.
+
 ## Try the UI on an isolated database
 
 Use a disposable SQL Server database and isolated Redis instance with the existing configuration. For a new empty test database use Prisma db push against apps/api/prisma/schema.prisma. Check the target before running. The two original migrations both create the core tables, so do not replay the full history blindly. For an existing installation, compare a backup copy with the Prisma schema and review the additive 20261230000000_review migration first. It expects the prior current schema. No automatic database update is part of this branch.

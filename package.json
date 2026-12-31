@@ -8,6 +8,7 @@
     "github-action"
   ],
   "scripts": {
+    "dev:review": "node scripts/local-review.cjs",
     "test:review": "node --require tsx/cjs --test tests/action.test.cjs tests/review.test.cjs",
     "dev": "concurrently \"npm run dev -w @qubrid-evalops/api\" \"npm run dev -w @qubrid-evalops/web\" \"npm run dev -w @qubrid-evalops/worker\"",
     "build": "npm run build -w @qubrid-evalops/shared && npm run build -w @qubrid-evalops/llm-cache && npm run build -w @qubrid-evalops/qubrid-client && npm run build -w @qubrid-evalops/eval-engine && npm run build -w @qubrid-evalops/api && npm run build -w @qubrid-evalops/worker && npm run build -w @qubrid-evalops/github-action && npm run build -w @qubrid-evalops/web",
