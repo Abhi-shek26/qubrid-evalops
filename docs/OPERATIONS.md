@@ -50,3 +50,9 @@ Redis tracks fixed 60-second windows per source IP. Login and registration share
 A throttled request receives HTTP 429 and Retry-After. The limited routes return HTTP 503 when the limiter is unavailable. Request logs include a generated X-Request-ID, route template, HTTP status and elapsed milliseconds. They exclude raw URLs, tokens and bodies. Worker logs identify experiments and jobs. Check Redis stream evalops:dead-letters for execution failures.
 
 Run npm.cmd run test:review after building the shared packages. See LOCAL-REVIEW.md for benchmark and test instructions, and GITHUB-REVIEW.md for integration permissions and simulated workflow examples.
+
+## Offline scoring benchmark
+
+Run `npm.cmd run bench:scoring` to time response matching and exact-match scoring. After 10 warm-up batches, the script measures 100 batches of 1,000 synthetic responses each, checks that exactly 900 per batch match, and reports nearest-rank batch latencies.
+
+One local run on Node v20.19.5 measured 4.797 ms median and 6.618 ms p95 per 1,000-response batch. This measures in-memory scoring only. It excludes model inference, network calls, queueing, database operations and dashboard rendering. Use `npm.cmd run bench:worker` with a running local review stack and test account for the separate 60-case worker exercise.
