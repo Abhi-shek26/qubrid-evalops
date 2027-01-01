@@ -1,12 +1,25 @@
 # Qubrid EvalOps
 
-**Catch changes in AI application quality before merging a pull request.** EvalOps runs the same questions against a model or application, scores each answer and compares the result with an approved run. Open a failed case to see the exact answer that changed.
+Qubrid EvalOps tests whether a change to an AI model, prompt, or application makes its answers worse. It scores a set of test questions, compares the results with an approved baseline, and shows which answers changed. In GitHub Actions, a quality drop beyond the allowed limit fails the pull request check.
 
-[Try the guest demo](https://qubrid-evalops-web.vercel.app/demo) · [Open the dashboard](https://qubrid-evalops-web.vercel.app/) · [Documentation](docs/README.md) · [View the live PR test](https://github.com/Abhi-shek26/qubrid-evalops/pull/6)
+[Try the guest demo](https://qubrid-evalops-web.vercel.app/demo) · [Open the dashboard](https://qubrid-evalops-web.vercel.app/) · [See a failed check and its fix](https://github.com/Abhi-shek26/qubrid-evalops/pull/6)
 
-## Try a regression in one minute
+## Documentation
 
-Open the [read-only demo](https://qubrid-evalops-web.vercel.app/demo). Select **Policy regression**. The new answer promises a 60-day return window, twice the approved 30 days. Shipping is still correct. One of two answers passes.
+**The [`docs/` folder](docs/) contains the detailed project documentation.** Start with the [documentation index](docs/README.md) for a guided walkthrough, or jump directly to a topic.
+
+| Goal | Guide |
+| --- | --- |
+| Get started | [Local setup](docs/LOCAL-REVIEW.md) · [First evaluation](Sample-Test-Project.md) |
+| Understand the workflow | [System architecture](docs/ARCHITECTURE.md) · [Scoring and baselines](docs/EVALUATION.md) |
+| Compare models and prompts | [Six-case model lab](docs/MODEL-LAB.md) |
+| Test your own application | [Application integration](docs/APPLICATIONS.md) · [API reference](docs/API.md) |
+| Run pull request checks | [GitHub Actions setup](docs/GITHUB-CI.md) · [Show workflow status in the dashboard](docs/GITHUB-REVIEW.md) |
+| Deploy and troubleshoot | [Operations](docs/OPERATIONS.md) · [SQL Server and Azure SQL](docs/SQL-SERVER.md) |
+
+## Try the guest demo in one minute
+
+Open the [guest demo](https://qubrid-evalops-web.vercel.app/demo) and select **Policy regression**. The chatbot promises a 60-day return window instead of the approved 30 days. Its shipping answer is still correct, so one of two answers passes. The table shows the change from the baseline in percentage points (pp).
 
 | Run | Return period | Shipping | Quality | Change | Decision |
 | --- | --- | --- | ---: | ---: | --- |
@@ -16,21 +29,9 @@ Open the [read-only demo](https://qubrid-evalops-web.vercel.app/demo). Select **
 
 Raise **Allowed drop** from 2 to 50 percentage points (pp). The same wrong answer now clears the gate. Select **Reset demo**, then **Corrected prompt** to see the difference between relaxing a rule and fixing the answer.
 
-The guest page uses fixtures, including illustrative latency and cost. It needs no account, keys or backend and creates no GitHub checks.
+The demo uses sample answers, latency, and costs. You can try it without an account or API key. To save real results, follow the [first evaluation guide](Sample-Test-Project.md).
 
-## Choose a starting point
-
-| I want to… | Start here | What I need |
-| --- | --- | --- |
-| Reproduce the table with real stored results | [First evaluation](Sample-Test-Project.md) | A dashboard account and a fresh project |
-| Run the full stack locally | [Docker or Windows](docs/LOCAL-REVIEW.md) | Docker, or SQL Server plus Redis |
-| Test my own chatbot | [Connect an application](docs/APPLICATIONS.md) | JSON responses or an approved POST endpoint |
-| Compare prompts, models or retrieval quality | [Six-case model lab](docs/MODEL-LAB.md) · [Scoring](docs/EVALUATION.md) | A dataset and evaluators. Live model calls require provider access |
-| Fail a PR when answers regress | [GitHub Actions guide](docs/GITHUB-CI.md) | A reachable API, compatible baseline and project CI token |
-| Show GitHub failures in the frontend | [GitHub App setup](docs/GITHUB-REVIEW.md) | Server configuration and repository access |
-| Deploy or diagnose a service | [Operations](docs/OPERATIONS.md) · [SQL Server](docs/SQL-SERVER.md) | Operator access |
-
-## How an answer reaches a pull request
+## How EvalOps scores answers and reports results
 
 ```mermaid
 flowchart TD
