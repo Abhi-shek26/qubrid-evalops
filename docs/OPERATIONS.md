@@ -1,58 +1,71 @@
-# EvalOps operations and deployment review
+# Deployment and troubleshooting
 
-## Existing local review
+[All guides](README.md) · [Local setup](LOCAL-REVIEW.md) · [Database checks](SQL-SERVER.md)
 
-Run npm.cmd run dev:review in the review checkout. It uses local SQL Server and Redis database 1. The API defaults to loopback in this launcher. The launcher generates a session key on each start, so log in again after restarting.
+## Deploy the services
 
-- http://localhost:3000 opens the dashboard.
-- http://localhost:5000/api/v1/health checks API liveness.
-- http://localhost:5000/api/v1/ready checks SQL schema access, Redis and a worker heartbeat. A missing dependency returns HTTP 503. The worker renews its Redis key every ten seconds with a 30-second lifetime. This reports fleet availability, not the health of every replica.
+The hosted example uses a Next.js frontend, a Render backend and Azure SQL. An installation needs an API process and an evaluation worker sharing SQL and Redis. A frontend that renders successfully only proves the web process is reachable.
 
-## Guest walkthrough
+1. Provision SQL Server or Azure SQL and Redis. Review [schema compatibility](SQL-SERVER.md) on a staging copy and arrange backups. Keep application storage off the public internet where possible.
+2. Install dependencies, generate Prisma Client and build the [shared packages](LOCAL-REVIEW.md#windows-with-existing-sql-server) before the API and worker. Build the relevant workspaces from the repository root. The [Dockerfile](../Dockerfile) shows the build order.
+3. Supply each service's environment below. Build the web application with the final public API origin. Set the API's browser origin to the exact frontend origin, including scheme and port.
+4. Start the API and worker processes. Check readiness before sending CI traffic. Sign in, read an existing dataset and run a [rule-only smoke test](../Sample-Test-Project.md).
+5. Enable inference, application targets and GitHub integration separately. Monitor errors, queue growth, provider usage and SQL capacity. Document recovery procedures before relying on the service as a required merge check.
 
-Open http://localhost:3000/demo or start just the frontend with `npm.cmd run dev -w @qubrid-evalops/web -- --webpack --hostname 127.0.0.1 --port 3200` and visit http://127.0.0.1:3200/demo. The Docker URL is http://localhost:3100/demo.
+| Process | Build from repo root | Start from repo root |
+| --- | --- | --- |
+| API | `npm run build -w @qubrid-evalops/api` | `npm run start -w @qubrid-evalops/api` |
+| Worker | `npm run build -w @qubrid-evalops/worker` | `npm run start -w @qubrid-evalops/worker` |
+| Web | `npm run build -w @qubrid-evalops/web -- --webpack` | `npm run start -w @qubrid-evalops/web` |
 
-Compare the sample policy regression with the corrected prompt. At the default tolerance the score drops from 100% to 50% and the check fails. Raising the tolerance to 50 percentage points allows that drop. This read-only simulation uses no account, database, provider or GitHub workflow. Reload to reset it.
+## Configuration by process
 
-## Isolated Docker review
+See [the example environment](../.env.example) for placeholder syntax. Supply values through the hosting service's private configuration. Do not commit populated environment files, tokens, provider keys or PEM files.
 
-This stack is separate from docker-compose.yml and the local Windows database. It uses SQL Server Developer for development and testing only. Review the SQL Server license before starting. The Compose file sets ACCEPT_EULA=Y. Use Docker Desktop with Linux containers and sufficient memory for SQL Server and the Next.js build.
+| Process | Settings | Purpose |
+| --- | --- | --- |
+| Web build | `NEXT_PUBLIC_API_URL` | Public backend origin without `/api/v1`. Defaults to localhost:5000. Rebuild after changes |
+| API | `CLIENT_URL`, `PORT`, `API_HOST` | Browser origin and listener. The default CORS configuration uses a single origin |
+| API | `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS` | Stable random signing secret, at least 32 bytes in production. Default lifetime is seven days |
+| API and worker | `DATABASE_URL`, `REDIS_URL`, `NODE_ENV` | Shared SQL, queue, cache and environment mode. Use `production` for a hosted installation |
+| API and worker | `EVALOPS_TARGETS` | Optional [per-project URL allowlist](APPLICATIONS.md#register-your-own-endpoint) |
+| Worker | `QUBRID_API_KEY`, `QUBRID_BASE_URL` | Model and judge access. `offline-review` disables provider calls for rule-only testing |
+| Worker | `EVALOPS_CASE_CONCURRENCY`, `CACHE_TTL_SECONDS` | Case batch size (1–16, default 3) and response cache lifetime (default 3,600 seconds) |
+| API | `EVALOPS_CI_LIMITS` | Optional [project-specific thresholds](EVALUATION.md#decide-what-should-fail) |
+| API | `EVALOPS_GITHUB_APP_ID`, `EVALOPS_GITHUB_PRIVATE_KEY`, `EVALOPS_GITHUB_PROJECTS`, optional `GITHUB_WEBHOOK_SECRET` | [GitHub status synchronization](GITHUB-REVIEW.md) |
 
-From the checkout root:
+## Check service health
 
-```powershell
-npm.cmd run compose:prepare
-npm.cmd run compose:check
-docker compose -f compose.review.yml up --build -d
-docker compose -f compose.review.yml ps -a
-Invoke-RestMethod http://localhost:5100/api/v1/ready
-# Once the services are healthy
-npm.cmd run compose:check -- --live
+- [Hosted liveness](https://qubrid-evalops.onrender.com/api/v1/health) checks whether the API responds.
+- [Hosted readiness](https://qubrid-evalops.onrender.com/api/v1/ready) checks SQL access, a Redis ping and the worker heartbeat. HTTP 503 means a dependency check failed.
+
+```json
+{"success":true,"checks":{"sql":true,"redis":true,"worker":true}}
 ```
 
-The dashboard is at http://localhost:3100. Register a fresh test account. No data from Azure or the local Windows database is imported. The API and web ports bind to loopback. SQL Server and Redis have no published ports. The setup job should exit successfully before the worker starts.
+A worker refreshes its heartbeat every ten seconds with a 30-second lifetime. A healthy heartbeat indicates at least one worker is present. It cannot confirm every replica, provider key, project or GitHub installation is healthy.
 
-The setup job creates a dedicated database and initializes an empty schema only. It grants the runtime SQL account read and write access to the application schema. It checks existing tables instead of automatically upgrading an existing database. Resolve the overlapping historical migrations on a disposable copy before upgrading any populated environment.
+## Diagnose a failure
 
-The preparation command creates missing files in .review-secrets without replacing existing files. These files are local plaintext secrets. Restrict access and preserve them with the database volume. Only setup and SQL receive the administrator password. Only the API receives the JWT key. Only the worker receives the provider secret. The placeholder disables model requests. Use uploaded responses with exact-match rules for an offline smoke test. To enable paid inference, replace the provider file privately and recreate the worker. The production-mode container does not expose the development loopback chatbot.
+| Symptom | What to check |
+| --- | --- |
+| Login says **Cannot reach the API** | Open health and readiness. Confirm the deployed web build uses the public backend URL. Check `CLIENT_URL` against the exact site origin. A Vercel preview has a different origin from production |
+| `sql: false` with Redis and worker healthy | Check the [SQL connection and schema](SQL-SERVER.md#diagnose-sql-readiness) from the backend environment |
+| `redis: false` | Verify the connection, authentication, TLS requirements and reachability. Redis-backed rate limits can also return 503 |
+| `worker: false` or queued jobs remain idle | Check for `worker_ready` and compare the API and worker Redis database numbers. Verify both use the same SQL database |
+| Client gets 401 after a restart | Sign in again. The Windows launcher generates a new JWT signing secret each start |
+| No compatible baseline | Approve a successful snapshot for the exact version, evaluator set and execution mode |
+| API target rejected | Check the exact allowed URL on both services, request field and response string path |
+| Failed without a score | Inspect the experiment error, worker log and provider status before diagnosing a regression |
+| Missing or stale GitHub status | Check the two [GitHub dashboard feeds](GITHUB-REVIEW.md) and run attempt |
+| Rate limited | Honor `Retry-After`. Default limits per source IP per 60 seconds are 15 authentication requests, 30 run submissions and 5 token generations |
 
-```powershell
-docker compose -f compose.review.yml logs --tail 60 setup api worker
-docker compose -f compose.review.yml down
-```
+## Reliability and measurement
 
-Stopping this way retains named data volumes. Do not discard credentials while retaining the SQL volume. This is a local integration stack, not a public production deployment. Before external hosting, provision a licensed database, managed secrets, TLS, backup and restore tests, an approved origin and explicitly trusted proxy configuration. Set the frontend API origin at build time and the API client origin at runtime. Configure the optional GitHub App separately on the API.
+The API records request ID, route, status and elapsed time. Correlate the `X-Request-ID` with logs, then follow the experiment ID in the worker. Avoid logging request bodies and secret values. Behind a proxy, multiple callers may share a rate-limit bucket. Review forwarding behavior for your deployment.
 
-## Request controls and diagnosis
+A worker handles up to three experiments concurrently. Each processes batches of three cases by default. Increasing concurrency can exhaust provider quotas or SQL connections. The authenticated progress stream samples stored case counts while open. Cancellation can leave in-flight work finishing and incurring charges.
 
-Redis tracks fixed 60-second windows per source IP. Login and registration share 15 requests, evaluation and benchmark submissions share 30, and token generation allows five. One benchmark can include several model runs. These controls do not impose a spending cap. Behind a proxy, callers may share a bucket. Forwarded headers are not trusted by default.
+Inspect `evalops:dead-letters` in the correct Redis database for execution failures. The stream is bounded approximately to 1,000 entries. Resolve the underlying cause and start a new experiment. A quality regression is a test result, so retrying it without a change rarely helps.
 
-A throttled request receives HTTP 429 and Retry-After. The limited routes return HTTP 503 when the limiter is unavailable. Request logs include a generated X-Request-ID, route template, HTTP status and elapsed milliseconds. They exclude raw URLs, tokens and bodies. Worker logs identify experiments and jobs. Check Redis stream evalops:dead-letters for execution failures.
-
-Run npm.cmd run test:review after building the shared packages. See LOCAL-REVIEW.md for benchmark and test instructions, and GITHUB-REVIEW.md for integration permissions and simulated workflow examples.
-
-## Offline scoring benchmark
-
-Run `npm.cmd run bench:scoring` to time response matching and exact-match scoring. After 10 warm-up batches, the script measures 100 batches of 1,000 synthetic responses each, checks that exactly 900 per batch match, and reports nearest-rank batch latencies.
-
-One local run on Node v20.19.5 measured 4.797 ms median and 6.618 ms p95 per 1,000-response batch. This measures in-memory scoring only. It excludes model inference, network calls, queueing, database operations and dashboard rendering. Use `npm.cmd run bench:worker` with a running local review stack and test account for the separate 60-case worker exercise.
+The [local benchmark guide](LOCAL-REVIEW.md#tests-and-benchmarks) separates worker timing from pure scoring. One recorded Node.js 20.19.5 run measured a 4.797 ms median and 6.618 ms p95 per 1,000-response batch in memory. It excluded model inference, SQL, Redis, network calls and browser rendering.

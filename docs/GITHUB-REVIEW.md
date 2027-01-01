@@ -1,30 +1,50 @@
-# GitHub workflow review
+# Show GitHub status in the dashboard
 
-## Local demo
+[All guides](README.md) · [Configure the Action](GITHUB-CI.md) · [Server settings](OPERATIONS.md)
 
-Open Settings & CI and choose Preview sample runs. These are display fixtures. The list of CI evaluations below them contains the project's recorded experiments. No GitHub credentials are needed to preview the layout.
+## What a client sees
 
-## Optional live connection
+Open **Settings & CI → GitHub**. Two lists answer different questions.
 
-A server operator maps each project to one repository. This version does not implement an OAuth installation wizard. Use a dedicated repository for each project because the feed includes the latest 20 runs of evalops.yml in that repository.
+| Panel | Source | Scope | Refresh |
+| --- | --- | --- | --- |
+| **GitHub evaluations** | CI experiments in SQL | Current project, including quality and baseline delta | Every 15 seconds |
+| **GitHub workflow runs** | GitHub Actions API through the server | Latest 20 runs of `evalops.yml` in the mapped repository | Every 20 seconds, subject to a 60-second server cache |
 
-1. Install a GitHub App with Actions read access for the selected repository. Enable Actions write only for projects where the owner should be able to dispatch main. Subscribe to workflow_run events for faster refreshes.
-2. Provide the following settings privately to the API process or the review launcher's ignored root .env. Replace all example values. Keep the PEM key on the server. Escaped newline sequences are supported.
+An evaluation can appear without a GitHub App. A workflow that fails **before** the API accepts a submission can appear only in the workflow list or on GitHub. **No linked evaluation** means the dashboard found no matching record for the same repository, run ID and attempt. A rerun can change the latest attempt shown by GitHub.
+
+**Preview sample runs** renders local fixtures when no App is linked. It never creates an evaluation. The [public guest demo](https://qubrid-evalops-web.vercel.app/demo) is a separate simulation. Private project data requires signing in as the project owner.
+
+## Connect a repository as the server operator
+
+1. Register a GitHub App. Enable repository **Actions → Read-only** and keep mandatory metadata access. Install it on the intended repository. Record the numeric App ID and installation ID separately.
+2. Generate a private key. Store its PEM in the API's secret manager. Both real line breaks and escaped `\n` are accepted. The App authenticates server-to-server without an end-user OAuth flow.
+3. Find the project ID under **Settings & CI → GitHub**. Set these variables on the API runtime. The Windows launcher also reads them from the ignored root `.env`. Use raw values without shell quotes in a hosting dashboard.
 
 ```dotenv
 EVALOPS_GITHUB_APP_ID=123
 EVALOPS_GITHUB_PRIVATE_KEY="REPLACE_WITH_PRIVATE_PEM"
 EVALOPS_GITHUB_PROJECTS='{"PROJECT_ID":{"repo":"owner/repository","installation":"456","dispatch":false}}'
-GITHUB_WEBHOOK_SECRET=REPLACE_WITH_RANDOM_SECRET
 ```
 
-3. Configure the optional App webhook to POST JSON to the public HTTPS API at /api/v1/github/webhook with the same secret. Signed events invalidate the Redis cache. The dashboard checks every 20 seconds and the cache expires after 60 seconds even without webhooks.
-4. After publishing a reviewed version of the action, use its full commit SHA in Set up a client repository. Download evalops.yml and adapt the response job to run your app against your chosen dataset. The sample expects examples/support/run.cjs and writes responses.json. Use a trusted test harness when outputs must be independently verified.
-5. In the client repo, set the EVALOPS_DATASET_ID variable. Protect the evalops-review environment with required reviewers. Supply EVALOPS_API_URL (reachable API origin), EVALOPS_PROJECT_ID and EVALOPS_CI_TOKEN as environment secrets. Review workflow edits before granting access to secrets. Use an approved application baseline. Place the workflow in .github/workflows/evalops.yml on main.
-6. Restart the review launcher. Run on main is available only when dispatch is enabled, requires confirmation, and has a 30-second cooldown. This runs the main branch. PR jobs run on their own PR events.
+4. Replace the placeholders with your own values. Keep the installation ID as a string. Add mappings to the same JSON object without discarding existing entries. Restart or redeploy the API. Neither the worker nor the browser needs the PEM.
+5. Ensure `.github/workflows/evalops.yml` exists on the repository's default branch. Open the project GitHub panel. Check the repository link and compare one run against GitHub. A mapped repository with no runs should have an empty feed.
 
-GitHub supplies the workflow conclusion. EvalOps matches application evaluations by repository, workflow run ID and attempt. A cancelled or early failure may have no experiment. The action writes a quality summary in the Actions job. It does not publish comments on PRs.
+The API requests a short-lived installation token scoped to the selected repository. The feed is repository-wide. Prefer one dedicated repository per project when users must not see unrelated workflow metadata. Anyone with permission to inspect the project may still need separate GitHub access to follow private log links.
 
-## Local verification
+## Optional features
 
-Run npm.cmd run test:review. The GitHub tests use a local server and stubbed GitHub responses. Verify live synchronization separately after installing the App. No migration is required for this integration.
+- **Faster refresh** — configure `GITHUB_WEBHOOK_SECRET` on the API and the same random secret on the App. Subscribe to `workflow_run` events using JSON at `https://api.example.com/api/v1/github/webhook`. The API verifies the raw request signature and invalidates the Redis cache. Without a webhook, polling still works.
+- **Run on main** — requires `workflow_dispatch` in the target workflow, Actions write permission on the installation and `"dispatch":true` for this project. The API uses a 30-second cooldown. The [client template](../examples/support/workflow.yml) supports dispatch. The [default model workflow](../.github/workflows/evalops.yml) is PR-only. Leave dispatch disabled unless intentionally configured.
+
+## Troubleshoot missing results
+
+| Symptom | Check |
+| --- | --- |
+| No GitHub App linked | Check the exact project key in the API mapping. A CI token alone cannot populate this feed |
+| GitHub HTTP 401 or 403 | Check the App ID, PEM, installation permissions and selected repository |
+| GitHub HTTP 404 | Verify owner, repository, workflow filename and installation access |
+| Stale status | Allow for polling and cache expiry. Check webhook delivery if enabled |
+| Different status in each panel | Match the attempt, inspect the job log and compare timestamps. The workflow may fail after scoring |
+
+[Frontend matching](../apps/web/components/GithubRuns.tsx) · [API routes](../apps/api/src/routes/github.ts) · [GitHub authentication and workflow lookup](../apps/api/src/lib/github.ts)
