@@ -24,7 +24,7 @@ jobs:
       - name: Prepare fixed support answers
         run: |
           cat > responses.json <<'JSON'
-          [{"input":"Support - Return period?","output":"60 days"},{"input":"Support - Standard shipping cost?","output":"Free"}]
+          [{"input":"Support - Return period?","output":"30 days"},{"input":"Support - Standard shipping cost?","output":"Free"}]
           JSON
 
       - name: Score isolated support demo
